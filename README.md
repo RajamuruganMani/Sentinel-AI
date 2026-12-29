@@ -30,9 +30,8 @@ sample service and a static Next.js replay build.
 - Simulator: Java 21 LTS, Spring Boot 3.x, Maven Wrapper
 - Observability: Prometheus; optional Grafana OSS and local traces
 
-Exact supported patches and package versions will be locked in Phase 0
-verification and Phase 1 implementation. Docker, Node.js and uv are not yet
-installed in the current development environment.
+Exact supported patches and application package versions are pinned in
+`backend/pyproject.toml` and `backend/uv.lock`.
 
 ## Development
 
@@ -44,8 +43,23 @@ installed in the current development environment.
    until the corresponding milestone and independent approval gates exist.
 
 The planned setup commands and Compose profiles are defined in `PRD.md`,
-sections 18 and 20. They are instructions for later phases, not claim that the
-repository is runnable yet.
+sections 18 and 20. They are for later milestones and do not claim that the
+full Compose stack is implemented yet.
+
+## Backend foundation (M1-01)
+
+```powershell
+cd backend
+uv sync --locked
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Health endpoints:
+
+- `GET http://127.0.0.1:8000/api/v1/health/live`
+- `GET http://127.0.0.1:8000/api/v1/health/ready`
+
+The default provider is `mock`; Groq and Ollama are not invoked by M1-01.
 
 ## Synthetic-only boundaries
 

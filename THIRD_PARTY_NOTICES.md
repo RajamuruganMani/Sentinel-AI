@@ -7,9 +7,11 @@ source and redistribution obligations remain with each dependency.
 
 | Component | Proposed baseline | Resolved version | License | Source/use | Cost policy | Status |
 |---|---:|---:|---|---|---|---|
-| Python | 3.12 | Pending verification | PSF | Backend/scripts | Free, local | Baseline proposed |
-| FastAPI | Compatible stable | TBD | MIT | Backend API | Free, OSS | Not installed |
-| Pydantic | v2 | TBD | MIT | Validation/contracts | Free, OSS | Not installed |
+| Python | 3.12 | 3.12.16 | PSF | Backend/scripts | Free, local | Verified |
+| FastAPI | Compatible stable | 0.115.12 | MIT | Backend API | Free, OSS | M1-01 installed |
+| Pydantic | v2 | 2.14.4 | MIT | Validation/contracts | Free, OSS | M1-01 installed |
+| Pydantic Settings | v2 | 2.9.1 | MIT | Typed environment config | Free, OSS | M1-01 installed |
+| Uvicorn | Stable | 0.34.2 | BSD-3-Clause | ASGI server | Free, OSS | M1-01 installed |
 | SQLAlchemy | 2.x | TBD | MIT | Data access | Free, OSS | Not installed |
 | Alembic | Stable | TBD | MIT | Migrations | Free, OSS | Not installed |
 | PostgreSQL | 16+ | TBD | PostgreSQL License | Primary data | Free, local | Not installed |
