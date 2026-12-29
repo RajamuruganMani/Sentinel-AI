@@ -46,12 +46,70 @@ The planned setup commands and Compose profiles are defined in `PRD.md`,
 sections 18 and 20. They are for later milestones and do not claim that the
 full Compose stack is implemented yet.
 
-## Backend foundation (M1-01)
+## Backend foundation (M1-01/M1-02)
+
+Windows requirements:
+
+- Python 3.12
+- `uv`
+- Docker Desktop with Compose v2
+
+From PowerShell in the repository root:
+
+```powershell
+Copy-Item .env.example .env
+# Edit .env and set POSTGRES_PASSWORD plus a matching password in DATABASE_URL.
+# The placeholder values are not credentials and must not be committed.
+
+docker compose config --quiet
+docker compose up -d postgres
+docker compose ps
+docker compose logs --tail=100 postgres
+```
+
+PostgreSQL is the only Lite Compose service. It uses loopback host port 5432,
+the named volume `sentinel_postgres_data`, and a container health check.
+Stop PostgreSQL without deleting data:
+
+```powershell
+docker compose down
+```
+
+Do not use `docker compose down -v` unless intentionally deleting local database data.
+
+Backend commands:
 
 ```powershell
 cd backend
 uv sync --locked
 uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Database migrations:
+
+```powershell
+cd backend
+uv run alembic upgrade head
+uv run alembic current
+uv run alembic downgrade base
+uv run alembic upgrade head
+```
+
+Tests and static validation:
+
+```powershell
+cd backend
+uv run pytest
+uv run ruff check app tests migrations
+uv run mypy app tests
+```
+
+For PostgreSQL integration tests, keep PostgreSQL running and set the local
+`DATABASE_URL` environment variable or `.env` entry, then run:
+
+```powershell
+cd backend
+uv run pytest -m integration tests/test_database.py
 ```
 
 Health endpoints:

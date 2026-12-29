@@ -1,4 +1,4 @@
-name: Phase 0 CI
+name: M1-02 Backend and PostgreSQL CI
 
 on:
   push:
@@ -14,14 +14,38 @@ permissions:
   contents: read
 
 jobs:
-  phase-zero:
+  backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: sentinel
+          POSTGRES_USER: sentinel_app
+          POSTGRES_PASSWORD: sentinel_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U sentinel_app -d sentinel"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Verify source files
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          version: "0.7.8"
+
+      - name: Verify repository files
         run: |
           test -f PRD.md
           test -f README.md
@@ -29,5 +53,42 @@ jobs:
           test -f THIRD_PARTY_NOTICES.md
           test -f docs/architecture.md
           test -f docs/cost-and-limits.md
-          echo "Phase 0 repository setup: OK"
+
+      - name: Validate Compose Lite
+        env:
+          POSTGRES_DB: sentinel
+          POSTGRES_USER: sentinel_app
+          POSTGRES_PASSWORD: sentinel_ci_password
+        run: docker compose config --quiet
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync --locked
+
+      - name: Apply database migrations
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://sentinel_app:sentinel_ci_password@127.0.0.1:5432/sentinel
+          ZERO_COST_MODE: "true"
+          LLM_PROVIDER: mock
+        run: uv run alembic upgrade head
+
+      - name: Backend validation
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://sentinel_app:sentinel_ci_password@127.0.0.1:5432/sentinel
+          ZERO_COST_MODE: "true"
+          LLM_PROVIDER: mock
+        run: |
+          uv run ruff check app tests migrations
+          uv run mypy app tests
+          uv run pytest -m "not integration" tests
+
+      - name: PostgreSQL integration tests
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+psycopg://sentinel_app:sentinel_ci_password@127.0.0.1:5432/sentinel
+          ZERO_COST_MODE: "true"
+          LLM_PROVIDER: mock
+        run: uv run pytest -m integration tests/test_database.py
 

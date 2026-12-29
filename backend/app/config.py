@@ -31,6 +31,15 @@ class Settings(BaseSettings):
     llm_concurrency: int = Field(default=1, ge=1, le=1)
     llm_runs_per_day: int = Field(default=10, ge=1, le=10)
 
+    database_url: str = (
+        "postgresql+psycopg://sentinel_app:change-me-local-only"
+        "@127.0.0.1:5432/sentinel"
+    )
+    database_pool_size: int = Field(default=5, ge=1, le=20)
+    database_max_overflow: int = Field(default=5, ge=0, le=20)
+    database_pool_timeout_seconds: int = Field(default=30, ge=1, le=120)
+    database_connect_timeout_seconds: int = Field(default=5, ge=1, le=30)
+
     @model_validator(mode="after")
     def validate_provider_and_zero_cost(self) -> "Settings":
         if not self.zero_cost_mode:

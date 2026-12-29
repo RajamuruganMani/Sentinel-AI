@@ -12,9 +12,10 @@ source and redistribution obligations remain with each dependency.
 | Pydantic | v2 | 2.14.4 | MIT | Validation/contracts | Free, OSS | M1-01 installed |
 | Pydantic Settings | v2 | 2.9.1 | MIT | Typed environment config | Free, OSS | M1-01 installed |
 | Uvicorn | Stable | 0.34.2 | BSD-3-Clause | ASGI server | Free, OSS | M1-01 installed |
-| SQLAlchemy | 2.x | TBD | MIT | Data access | Free, OSS | Not installed |
-| Alembic | Stable | TBD | MIT | Migrations | Free, OSS | Not installed |
-| PostgreSQL | 16+ | TBD | PostgreSQL License | Primary data | Free, local | Not installed |
+| SQLAlchemy | 2.x | 2.0.40 | MIT | Data access | Free, OSS | M1-02 installed |
+| Alembic | 1.15.x | 1.15.2 | MIT | Migrations | Free, OSS | M1-02 installed |
+| psycopg | 3.2.x | 3.2.7 | LGPL-3.0 | PostgreSQL driver | Free, OSS | M1-02 installed |
+| PostgreSQL | 16+ | 16-alpine (local) | PostgreSQL License | Primary data | Free, local | M1-02 Compose verified |
 | Qdrant | Stable | TBD | Apache-2.0 | Vector retrieval | Free, self-hosted | Not installed |
 | Valkey | Stable | TBD | BSD-3-Clause | Optional cache | Free, local | Not installed |
 | LangGraph/LangChain | Stable OSS | TBD | MIT | Bounded investigation graph | Free, OSS | Not installed |

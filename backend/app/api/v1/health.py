@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.config import get_settings
+from app.db import check_database_connectivity
 
 router = APIRouter(prefix="/health", tags=["health"])
 
@@ -27,8 +28,10 @@ def liveness() -> LiveResponse:
 @router.get("/ready", response_model=ReadyResponse)
 def readiness() -> ReadyResponse | JSONResponse:
     settings = get_settings()
+    database_ready = check_database_connectivity()
+    provider_ready = settings.llm_provider == "mock"
     response = ReadyResponse(
-        status="ready" if settings.llm_provider == "mock" else "degraded",
+        status="ready" if provider_ready and database_ready else "degraded",
         provider=settings.llm_provider,
         zero_cost_mode=settings.zero_cost_mode,
     )

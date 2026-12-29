@@ -1,0 +1,208 @@
+import enum
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    text,
+)
+from sqlalchemy import Enum as SqlEnum
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+class ServiceEnvironment(str, enum.Enum):
+    SANDBOX = "sandbox"
+    FIXTURE = "fixture"
+
+
+class ServiceHealth(str, enum.Enum):
+    HEALTHY = "HEALTHY"
+    DEGRADED = "DEGRADED"
+    DOWN = "DOWN"
+    UNKNOWN = "UNKNOWN"
+
+
+class IncidentSeverity(str, enum.Enum):
+    P1 = "P1"
+    P2 = "P2"
+    P3 = "P3"
+    P4 = "P4"
+
+
+class IncidentStatus(str, enum.Enum):
+    OPEN = "OPEN"
+    INVESTIGATING = "INVESTIGATING"
+    REVIEW_REQUIRED = "REVIEW_REQUIRED"
+    MITIGATING = "MITIGATING"
+    RESOLVED = "RESOLVED"
+
+
+class IncidentOrigin(str, enum.Enum):
+    MANUAL = "manual"
+    AUTO = "auto"
+    IMPORT = "import"
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+class Service(Base):
+    __tablename__ = "services"
+    __table_args__ = (
+        CheckConstraint(
+            "environment IN ('sandbox', 'fixture')",
+            name="ck_services_environment",
+        ),
+        CheckConstraint(
+            "health IN ('HEALTHY', 'DEGRADED', 'DOWN', 'UNKNOWN')",
+            name="ck_services_health",
+        ),
+        Index("ix_services_enabled", "enabled"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    slug: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    environment: Mapped[ServiceEnvironment] = mapped_column(
+        SqlEnum(
+            ServiceEnvironment,
+            name="service_environment",
+            native_enum=False,
+            validate_strings=True,
+            values_callable=lambda enum_type: [item.value for item in enum_type],
+        ),
+        nullable=False,
+    )
+    health: Mapped[ServiceHealth] = mapped_column(
+        SqlEnum(
+            ServiceHealth,
+            name="service_health",
+            native_enum=False,
+            validate_strings=True,
+            values_callable=lambda enum_type: [item.value for item in enum_type],
+        ),
+        default=ServiceHealth.UNKNOWN,
+        nullable=False,
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    repo_binding_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+
+    incidents: Mapped[list["Incident"]] = relationship(
+        back_populates="service", cascade="save-update"
+    )
+
+
+class Incident(Base):
+    __tablename__ = "incidents"
+    __table_args__ = (
+        CheckConstraint(
+            "severity IN ('P1', 'P2', 'P3', 'P4')",
+            name="ck_incidents_severity",
+        ),
+        CheckConstraint(
+            "status IN ('OPEN', 'INVESTIGATING', 'REVIEW_REQUIRED', 'MITIGATING', 'RESOLVED')",
+            name="ck_incidents_status",
+        ),
+        CheckConstraint(
+            "origin IN ('manual', 'auto', 'import')",
+            name="ck_incidents_origin",
+        ),
+        CheckConstraint(
+            "window_end IS NULL OR window_start IS NULL OR window_end >= window_start",
+            name="ck_incidents_window",
+        ),
+        CheckConstraint("version >= 1", name="ck_incidents_version"),
+        Index(
+            "ix_incidents_status_severity_opened",
+            "status",
+            "severity",
+            "opened_at",
+        ),
+        Index(
+            "ix_incidents_active_fingerprint",
+            "active_fingerprint",
+            unique=True,
+            postgresql_where=text("active_fingerprint IS NOT NULL AND status != 'RESOLVED'"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    service_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("services.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    description: Mapped[str | None] = mapped_column(String, nullable=True)
+    severity: Mapped[IncidentSeverity] = mapped_column(
+        SqlEnum(
+            IncidentSeverity,
+            name="incident_severity",
+            native_enum=False,
+            validate_strings=True,
+            values_callable=lambda enum_type: [item.value for item in enum_type],
+        ),
+        nullable=False,
+    )
+    status: Mapped[IncidentStatus] = mapped_column(
+        SqlEnum(
+            IncidentStatus,
+            name="incident_status",
+            native_enum=False,
+            validate_strings=True,
+            values_callable=lambda enum_type: [item.value for item in enum_type],
+        ),
+        default=IncidentStatus.OPEN,
+        nullable=False,
+    )
+    origin: Mapped[IncidentOrigin] = mapped_column(
+        SqlEnum(
+            IncidentOrigin,
+            name="incident_origin",
+            native_enum=False,
+            validate_strings=True,
+            values_callable=lambda enum_type: [item.value for item in enum_type],
+        ),
+        nullable=False,
+    )
+    active_fingerprint: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    window_start: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    window_end: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    opened_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+    service: Mapped["Service"] = relationship(back_populates="incidents")
