@@ -1,9 +1,14 @@
 name: Phase 0 CI
 
 on:
-  pull_request:
   push:
-    branches: [main]
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+      - dev
 
 permissions:
   contents: read
