@@ -1,0 +1,38 @@
+# Third-Party Notices
+
+This inventory is required at Phase 0 and must be completed from resolved
+versions before implementation. It does not grant proprietary or paid
+licenses. Original project code is MIT licensed; third-party attribution,
+source and redistribution obligations remain with each dependency.
+
+| Component | Proposed baseline | Resolved version | License | Source/use | Cost policy | Status |
+|---|---:|---:|---|---|---|---|
+| Python | 3.12 | Pending verification | PSF | Backend/scripts | Free, local | Baseline proposed |
+| FastAPI | Compatible stable | TBD | MIT | Backend API | Free, OSS | Not installed |
+| Pydantic | v2 | TBD | MIT | Validation/contracts | Free, OSS | Not installed |
+| SQLAlchemy | 2.x | TBD | MIT | Data access | Free, OSS | Not installed |
+| Alembic | Stable | TBD | MIT | Migrations | Free, OSS | Not installed |
+| PostgreSQL | 16+ | TBD | PostgreSQL License | Primary data | Free, local | Not installed |
+| Qdrant | Stable | TBD | Apache-2.0 | Vector retrieval | Free, self-hosted | Not installed |
+| Valkey | Stable | TBD | BSD-3-Clause | Optional cache | Free, local | Not installed |
+| LangGraph/LangChain | Stable OSS | TBD | MIT | Bounded investigation graph | Free, OSS | Not installed |
+| Sentence Transformers | all-MiniLM-L6-v2 | Revision TBD | Apache-2.0 | Local embeddings | Free, CPU local | Not installed |
+| Groq SDK | Compatible stable | TBD | Check release | Optional Free inference | Free plan only, opt-in | Not configured |
+| Ollama | Stable | TBD | Check distribution/model | Optional local inference | Free, local | Not installed |
+| Node.js | 22 LTS | Pending verification | MIT runtime | Frontend toolchain | Free, local | Not installed |
+| Next.js/React | Compatible stable | TBD | MIT licenses | Dashboard/replay | Free, OSS | Not installed |
+| Java | 21 LTS | 21.0.13.1 Temurin | GPLv2 + Classpath Exception | Simulator runtime | Free, OSS | Installed |
+| Spring Boot | 3.x supported patch | TBD | Apache-2.0 | Simulator | Free, OSS | Not installed |
+| Maven | Wrapper | TBD | Apache-2.0 | Simulator build | Free, OSS | Not installed |
+| Prometheus | Stable | TBD | Apache-2.0 | Metrics | Free, self-hosted | Not installed |
+| Docker Engine/Desktop | Compose v2 | TBD/Not installed | Check local terms | Local runtime | Personal eligibility only | Not installed |
+| GitHub Actions/Pages | Current public-repo service | To reverify | Service terms | CI/static replay | Public repo limits | Not configured |
+
+Before Phase 1, verify:
+
+1. Package/model licenses against the exact resolved revision.
+2. Docker Desktop eligibility or use Docker Engine on Linux.
+3. Groq account status, model availability and account-specific quotas.
+4. GitHub Actions/Pages account and repository limits.
+5. Third-party actions, container images and framework licenses.
+
