@@ -1,3 +1,4 @@
+import secrets
 from functools import lru_cache
 from typing import Literal
 
@@ -32,16 +33,32 @@ class Settings(BaseSettings):
     llm_runs_per_day: int = Field(default=10, ge=1, le=10)
 
     database_url: str = (
-        "postgresql+psycopg://sentinel_app:change-me-local-only"
-        "@127.0.0.1:5432/sentinel"
+        "postgresql+psycopg://sentinel_app:change-me-local-only@127.0.0.1:5432/sentinel"
     )
     database_pool_size: int = Field(default=5, ge=1, le=20)
     database_max_overflow: int = Field(default=5, ge=0, le=20)
     database_pool_timeout_seconds: int = Field(default=30, ge=1, le=120)
     database_connect_timeout_seconds: int = Field(default=5, ge=1, le=30)
 
+    jwt_secret: str = Field(default_factory=lambda: secrets.token_urlsafe(48))
+    jwt_issuer: str = "sentinel-local"
+    jwt_audience: str = "sentinel-ui"
+    access_token_minutes: int = Field(default=15, ge=1, le=60)
+    refresh_token_days: int = Field(default=7, ge=1, le=30)
+    cookie_secure: bool = False
+    same_origin: str = "http://localhost:3000"
+    login_max_attempts: int = Field(default=5, ge=1, le=20)
+    login_window_minutes: int = Field(default=15, ge=1, le=60)
+
     @model_validator(mode="after")
     def validate_provider_and_zero_cost(self) -> "Settings":
+        if len(self.jwt_secret.encode("utf-8")) < 32:
+            raise ValueError("JWT_SECRET must contain at least 32 bytes")
+        if (
+            not self.same_origin.startswith(("http://localhost", "http://127.0.0.1"))
+            and self.app_env == "local"
+        ):
+            raise ValueError("SAME_ORIGIN must use a local loopback URL")
         if not self.zero_cost_mode:
             raise ValueError("ZERO_COST_MODE must remain true")
         if self.allow_local_fallback:

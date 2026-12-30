@@ -1,4 +1,4 @@
-name: M1-02 Backend and PostgreSQL CI
+name: M1-03 Backend, Auth and PostgreSQL CI
 
 on:
   push:
@@ -71,6 +71,10 @@ jobs:
           DATABASE_URL: postgresql+psycopg://sentinel_app:sentinel_ci_password@127.0.0.1:5432/sentinel
           ZERO_COST_MODE: "true"
           LLM_PROVIDER: mock
+          JWT_SECRET: ci-only-random-test-secret-at-least-32-bytes
+          JWT_ISSUER: sentinel-ci
+          JWT_AUDIENCE: sentinel-ci-ui
+          COOKIE_SECURE: "false"
         run: uv run alembic upgrade head
 
       - name: Backend validation

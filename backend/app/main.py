@@ -4,10 +4,13 @@ from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from logging import getLogger
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
+from app.api.v1.admin import router as admin_router
+from app.api.v1.auth import router as auth_router
 from app.api.v1.health import router as health_router
 from app.observability.logging import configure_logging
 
@@ -21,6 +24,8 @@ app = FastAPI(
     version="0.1.0",
 )
 app.include_router(health_router, prefix="/api/v1")
+app.include_router(auth_router, prefix="/api/v1")
+app.include_router(admin_router, prefix="/api/v1")
 
 
 @app.middleware("http")
@@ -45,6 +50,55 @@ async def request_context(
         },
     )
     return response
+
+
+@app.exception_handler(HTTPException)
+async def http_error_handler(request: Request, exc: HTTPException) -> JSONResponse:
+    del request
+    request_id = request_id_context.get() or str(uuid.uuid4())
+    detail = exc.detail
+    if isinstance(detail, dict):
+        code = str(detail.get("code", "HTTP_ERROR"))
+        message = str(detail.get("message", "The request could not be completed."))
+        raw_details = detail.get("details", {})
+        details: dict[str, object] = raw_details if isinstance(raw_details, dict) else {}
+    else:
+        code = "HTTP_ERROR"
+        message = str(detail)
+        details = {}
+    headers = exc.headers or {}
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "error": {
+                "code": code,
+                "message": message,
+                "request_id": request_id,
+                "details": details,
+            }
+        },
+        headers=headers,
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(
+    request: Request,
+    exc: RequestValidationError,
+) -> JSONResponse:
+    del request
+    request_id = request_id_context.get() or str(uuid.uuid4())
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "The request body or parameters are invalid.",
+                "request_id": request_id,
+                "details": {"errors": exc.errors()},
+            }
+        },
+    )
 
 
 @app.exception_handler(Exception)

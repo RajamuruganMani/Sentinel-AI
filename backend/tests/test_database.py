@@ -36,22 +36,20 @@ def test_migration_revision_and_indexes(database_url: str | None) -> None:
     from app.db import engine
 
     with engine.connect() as connection:
-        revision = connection.execute(
-            text("SELECT version_num FROM alembic_version")
-        ).scalar_one()
+        revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
         indexes = {
             row[0]
             for row in connection.execute(
-                text(
-                    "SELECT indexname FROM pg_indexes "
-                    "WHERE schemaname = 'public'"
-                )
+                text("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'")
             )
         }
 
-    assert revision == "20261229_0001"
+    assert revision == "20261230_0002"
     assert "ix_incidents_status_severity_opened" in indexes
     assert "ix_incidents_active_fingerprint" in indexes
+    assert "ix_users_role" in indexes
+    assert "ix_users_is_active" in indexes
+    assert "ix_refresh_sessions_token_family" in indexes
 
 
 def test_service_incident_relationship(database_url: str | None) -> None:
