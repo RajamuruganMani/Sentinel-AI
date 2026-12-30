@@ -87,10 +87,7 @@ class IncidentUpdateRequest(BaseModel):
 
     @model_validator(mode="after")
     def require_change(self) -> "IncidentUpdateRequest":
-        if all(
-            value is None
-            for value in (self.title, self.severity, self.status)
-        ):
+        if all(value is None for value in (self.title, self.severity, self.status)):
             raise ValueError("Provide a title, severity, or status change")
         if self.title is not None and not self.title.strip():
             raise ValueError("title must not be blank")

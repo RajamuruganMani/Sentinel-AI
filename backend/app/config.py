@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     same_origin: str = "http://localhost:3000"
     login_max_attempts: int = Field(default=5, ge=1, le=20)
     login_window_minutes: int = Field(default=15, ge=1, le=60)
+    max_upload_bytes: int = Field(default=5_242_880, ge=1, le=5_242_880)
+    max_log_lines: int = Field(default=10_000, ge=1, le=10_000)
+    max_log_line_bytes: int = Field(default=16_384, ge=1, le=16_384)
 
     @model_validator(mode="after")
     def validate_provider_and_zero_cost(self) -> "Settings":

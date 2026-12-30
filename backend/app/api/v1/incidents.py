@@ -169,9 +169,7 @@ def update_service(
         )
     if payload.slug is not None:
         slug = payload.slug.strip().lower()
-        duplicate = db.scalar(
-            select(Service).where(Service.slug == slug, Service.id != service.id)
-        )
+        duplicate = db.scalar(select(Service).where(Service.slug == slug, Service.id != service.id))
         if duplicate:
             raise conflict("SERVICE_EXISTS", "A service with this identifier already exists.")
         service.slug = slug
@@ -347,10 +345,7 @@ def incident_detail(db: Session, incident: Incident) -> IncidentDetailResponse:
         resolved_at=incident.resolved_at,
         created_by=incident.created_by,
         version=incident.version,
-        events=[
-            IncidentEventResponse.model_validate(event)
-            for event in events
-        ],
+        events=[IncidentEventResponse.model_validate(event) for event in events],
     )
 
 
@@ -417,11 +412,7 @@ def list_incidents(
     incidents = list(db.scalars(statement).all())
     has_more = len(incidents) > limit
     page = incidents[:limit]
-    next_cursor = (
-        encode_cursor(page[-1].opened_at, page[-1].id)
-        if has_more and page
-        else None
-    )
+    next_cursor = encode_cursor(page[-1].opened_at, page[-1].id) if has_more and page else None
     items: list[IncidentListItem] = []
     for incident in page:
         service = db.get(Service, incident.service_id)
@@ -565,8 +556,10 @@ def update_incident(
         },
     )
     if payload.status is not None and payload.status != old_status:
-        event_type = "reopened" if payload.status == IncidentStatus.OPEN else (
-            "resolved" if payload.status == IncidentStatus.RESOLVED else "state_changed"
+        event_type = (
+            "reopened"
+            if payload.status == IncidentStatus.OPEN
+            else ("resolved" if payload.status == IncidentStatus.RESOLVED else "state_changed")
         )
         event_payload: dict[str, object] = {
             "from": old_status.value,
@@ -597,8 +590,7 @@ def update_incident(
     responses=CSRF_ERROR_RESPONSES,
     tags=["incidents"],
     description=(
-        "Developer and Admin users can add annotations. "
-        "Requires CSRF and supports Idempotency-Key."
+        "Developer and Admin users can add annotations. Requires CSRF and supports Idempotency-Key."
     ),
 )
 def annotate_incident(

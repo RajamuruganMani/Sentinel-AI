@@ -67,8 +67,7 @@ def upgrade() -> None:
             name="ck_incidents_severity",
         ),
         sa.CheckConstraint(
-            "status IN ('OPEN', 'INVESTIGATING', 'REVIEW_REQUIRED', "
-            "'MITIGATING', 'RESOLVED')",
+            "status IN ('OPEN', 'INVESTIGATING', 'REVIEW_REQUIRED', 'MITIGATING', 'RESOLVED')",
             name="ck_incidents_status",
         ),
         sa.CheckConstraint(
@@ -76,8 +75,7 @@ def upgrade() -> None:
             name="ck_incidents_origin",
         ),
         sa.CheckConstraint(
-            "window_end IS NULL OR window_start IS NULL OR "
-            "window_end >= window_start",
+            "window_end IS NULL OR window_start IS NULL OR window_end >= window_start",
             name="ck_incidents_window",
         ),
         sa.CheckConstraint("version >= 1", name="ck_incidents_version"),
@@ -99,9 +97,7 @@ def upgrade() -> None:
         "incidents",
         ["active_fingerprint"],
         unique=True,
-        postgresql_where=sa.text(
-            "active_fingerprint IS NOT NULL AND status != 'RESOLVED'"
-        ),
+        postgresql_where=sa.text("active_fingerprint IS NOT NULL AND status != 'RESOLVED'"),
     )
 
 
