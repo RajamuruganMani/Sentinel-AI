@@ -7,31 +7,34 @@ support only explicitly approved actions in an isolated simulator.
 
 ## Current Project Status
 
-**Phase 0 is complete. Phase 1 is in progress. Phases 1.1, 1.2, and 1.3 are
-complete locally; Phase 1.7 is partially implemented. Phases 2–7 are planned.**
+**Phase 0 is complete. Phase 1 is in progress. Phases 1.1, 1.2, 1.3, and 1.4
+are complete locally. Phases 2–7 are planned.**
 
 Implemented and locally validated:
 
 - FastAPI application configuration, structured request logging, request IDs,
   and liveness/readiness endpoints.
-- PostgreSQL persistence using SQLAlchemy and Alembic, with service and
-  incident foundation models.
+- PostgreSQL persistence using SQLAlchemy and Alembic, with service and incident
+  foundation models, incident events, and idempotency records.
 - Local authentication with Argon2id password hashes, JWT access cookies,
   rotating opaque refresh tokens, refresh-session revocation and reuse
   detection, CSRF and Origin checks, and server-side role dependencies.
 - Admin user listing, creation, and role/account-status updates.
+- Admin-only service creation and updates; role-checked service and incident reads.
+- Manual incident creation and detail/list APIs, cursor pagination, optimistic
+  lifecycle updates, annotations, timeline events, and incident idempotency.
 - Password-prompting local user bootstrap command; no default passwords.
 - PostgreSQL-only Lite Compose service and CI workflow configured for `main`
   and `dev`.
 
-Not implemented yet: incident management endpoints, log ingestion, dashboard,
-frontend, RAG, investigation workers, simulator, live LLM providers, approved
-remediation, and public replay. Database models for services and incidents do
-not imply those APIs or workflows exist.
+Not implemented yet: log ingestion, dashboard, frontend, RAG, investigation
+workers, simulator, live LLM providers, approved remediation, and public replay.
 
-Latest local validation: **25 tests passed**, including the three PostgreSQL
-integration tests against a dedicated test database; Ruff and mypy passed.
-Pytest reported one dependency deprecation warning. The CI workflow is
+Latest local validation: **30 tests passed**, including all three PostgreSQL
+integration tests against the dedicated `sentinel_test` database; Ruff and mypy
+passed. OpenAPI validation confirmed 17 unique operations with correct tags,
+role descriptions, CSRF headers, and idempotency headers. Pytest reported one
+dependency deprecation warning. The CI workflow is
 configured, but this statement is local validation, not a claim that a GitHub
 Actions run has completed.
 
@@ -217,9 +220,18 @@ Implemented routes:
 | GET | `/api/v1/admin/users` | Admin |
 | POST | `/api/v1/admin/users` | Admin + CSRF |
 | PATCH | `/api/v1/admin/users/{user_id}` | Admin + CSRF |
+| GET | `/api/v1/services` | Viewer, Developer, or Admin |
+| POST | `/api/v1/services` | Admin + CSRF |
+| PATCH | `/api/v1/services/{id}` | Admin + CSRF |
+| GET | `/api/v1/incidents` | Viewer, Developer, or Admin |
+| POST | `/api/v1/incidents` | Developer or Admin + CSRF |
+| GET | `/api/v1/incidents/{id}` | Viewer, Developer, or Admin |
+| PATCH | `/api/v1/incidents/{id}` | Developer or Admin + CSRF |
+| POST | `/api/v1/incidents/{id}/annotations` | Developer or Admin + CSRF |
 
-Incident, service, log, investigation, and report APIs are planned, not
-implemented.
+Incident creation requires `Idempotency-Key`. Annotation creation also supports
+the header. Repeated keys are actor-and-operation scoped; the same canonical
+payload returns the existing resource and a different payload returns `409`.
 
 ## Authentication and RBAC
 
@@ -264,10 +276,15 @@ not accept passwords as command-line arguments or contain default credentials.
 ## Testing and CI/CD
 
 The local backend suite covers configuration, health, auth, RBAC, CSRF, refresh
-rotation/reuse, logout cookie deletion, OpenAPI, and PostgreSQL migration/model
-integration. Latest local result: **25 passed**, including all three
-PostgreSQL integration tests; one third-party AnyIO deprecation warning.
-Ruff and mypy both passed.
+rotation/reuse, logout cookie deletion, service and incident APIs, lifecycle
+rules, idempotency, timeline events, OpenAPI, and PostgreSQL migration/model
+integration. Latest local result: **30 passed** against the disposable
+`sentinel_test` PostgreSQL database and in-memory SQLite API fixtures; one
+third-party AnyIO deprecation warning. Ruff and mypy passed. Alembic reached
+revision `20261230_0003`, and the disposable database passed downgrade and
+upgrade validation. OpenAPI contains exactly 17 unique operations with
+domain-specific tags, role descriptions, CSRF headers, and applicable
+idempotency headers.
 
 The GitHub Actions workflow runs on pushes and pull requests targeting `dev`
 and `main`. It validates the PostgreSQL Compose configuration, applies
@@ -316,7 +333,7 @@ tests, documentation, and a demo checkpoint; P0/P1 completion defines v1.
 | 1.1 (M1-01) | FastAPI configuration, logging, health endpoints, and tests. | Completed locally |
 | 1.2 (M1-02) | PostgreSQL migrations and service/incident models. | Completed locally |
 | 1.3 (M1-03) | JWT authentication, RBAC, and permission tests. | Completed locally |
-| 1.4 (M1-04) | Incident CRUD and idempotency. | Planned |
+| 1.4 (M1-04) | Incident CRUD and idempotency. | Completed locally |
 | 1.5 (M1-05) | Synthetic log generation, redaction, bounded import, and tests. | Planned |
 | 1.6 (M1-06) | Typed frontend API, local login, incident/log views. | Planned |
 | 1.7 (M1-07) | Compose integration, fresh-clone runbook, and CI. | Partially implemented locally: PostgreSQL-only Compose, backend CI, and setup documentation exist; full application integration remains. |
