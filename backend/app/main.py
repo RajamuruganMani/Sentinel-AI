@@ -12,6 +12,7 @@ from starlette.responses import Response
 from app.api.v1.admin import router as admin_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.health import router as health_router
+from app.api.v1.incidents import router as incident_router
 from app.observability.logging import configure_logging
 
 request_id_context: ContextVar[str | None] = ContextVar("request_id", default=None)
@@ -26,6 +27,7 @@ app = FastAPI(
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
+app.include_router(incident_router, prefix="/api/v1")
 
 
 @app.middleware("http")
@@ -88,6 +90,17 @@ async def validation_error_handler(
 ) -> JSONResponse:
     del request
     request_id = request_id_context.get() or str(uuid.uuid4())
+    safe_errors: list[dict[str, object]] = []
+    for error in exc.errors():
+        safe_error: dict[str, object] = {}
+        for key, value in error.items():
+            if key == "ctx" and isinstance(value, dict):
+                safe_error[key] = {ctx_key: str(ctx_value) for ctx_key, ctx_value in value.items()}
+            elif isinstance(value, str | int | float | bool | list | dict | type(None)):
+                safe_error[key] = value
+            else:
+                safe_error[key] = str(value)
+        safe_errors.append(safe_error)
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content={
@@ -95,7 +108,7 @@ async def validation_error_handler(
                 "code": "VALIDATION_ERROR",
                 "message": "The request body or parameters are invalid.",
                 "request_id": request_id,
-                "details": {"errors": exc.errors()},
+                "details": {"errors": safe_errors},
             }
         },
     )
