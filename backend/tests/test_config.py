@@ -36,13 +36,30 @@ def test_groq_requires_free_confirmation_opt_in_and_key() -> None:
 
 
 def test_database_settings_are_environment_compatible() -> None:
-        settings = Settings(
-            llm_provider="mock",
-            database_url="postgresql+psycopg://test:test@127.0.0.1:5432/sentinel",
-            database_pool_size=5,
-            database_max_overflow=5,
-            database_pool_timeout_seconds=30,
-        )
+    settings = Settings(
+        llm_provider="mock",
+        database_url="postgresql+psycopg://test:test@127.0.0.1:5432/sentinel",
+        database_pool_size=5,
+        database_max_overflow=5,
+        database_pool_timeout_seconds=30,
+    )
 
-        assert settings.database_url.startswith("postgresql+psycopg://")
-        assert settings.database_pool_size == 5
+    assert settings.database_url.startswith("postgresql+psycopg://")
+    assert settings.database_pool_size == 5
+
+
+def test_auth_settings_are_typed_and_bounded() -> None:
+    settings = Settings(
+        llm_provider="mock",
+        jwt_secret="test-only-secret-that-is-at-least-32-bytes",
+        jwt_issuer="sentinel-test",
+        jwt_audience="sentinel-test-ui",
+        access_token_minutes=15,
+        refresh_token_days=7,
+        cookie_secure=False,
+    )
+
+    assert settings.jwt_issuer == "sentinel-test"
+    assert settings.jwt_audience == "sentinel-test-ui"
+    assert settings.access_token_minutes == 15
+    assert settings.refresh_token_days == 7

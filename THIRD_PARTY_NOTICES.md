@@ -15,6 +15,9 @@ source and redistribution obligations remain with each dependency.
 | SQLAlchemy | 2.x | 2.0.40 | MIT | Data access | Free, OSS | M1-02 installed |
 | Alembic | 1.15.x | 1.15.2 | MIT | Migrations | Free, OSS | M1-02 installed |
 | psycopg | 3.2.x | 3.2.7 | LGPL-3.0 | PostgreSQL driver | Free, OSS | M1-02 installed |
+| PyJWT | 2.x | 2.10.1 | MIT | JWT access tokens | Free, OSS | M1-03 installed |
+| pwdlib | 0.2.x | 0.2.1 | MIT | Password-hashing abstraction | Free, OSS | M1-03 installed |
+| Argon2-CFFI / Argon2 bindings | 23.x/26.x | Resolved by uv lock | Apache-2.0 / BSD | Argon2id password hashing | Free, OSS | M1-03 installed |
 | PostgreSQL | 16+ | 16-alpine (local) | PostgreSQL License | Primary data | Free, local | M1-02 Compose verified |
 | Qdrant | Stable | TBD | Apache-2.0 | Vector retrieval | Free, self-hosted | Not installed |
 | Valkey | Stable | TBD | BSD-3-Clause | Optional cache | Free, local | Not installed |
