@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "scenario": "SC-10",
+  "synthetic": true,
+  "service": {
+    "id": "order-processing",
+    "name": "Order Processing Service",
+    "environment": "fixture"
+  },
+  "evidence_window": {
+    "start": "2026-12-29T04:00:02Z",
+    "end": "2026-12-29T04:00:22Z"
+  },
+  "seed": 42
+}

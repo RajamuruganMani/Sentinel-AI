@@ -44,7 +44,7 @@ def test_migration_revision_and_indexes(database_url: str | None) -> None:
             )
         }
 
-    assert revision == "20261230_0003"
+    assert revision == "20261230_0004"
     assert "ix_incidents_status_severity_opened" in indexes
     assert "ix_incidents_active_fingerprint" in indexes
     assert "ix_users_role" in indexes
@@ -52,6 +52,8 @@ def test_migration_revision_and_indexes(database_url: str | None) -> None:
     assert "ix_refresh_sessions_token_family" in indexes
     assert "ix_incident_events_incident_occurred" in indexes
     assert "ix_idempotency_resource" in indexes
+    assert "ix_log_events_service_timestamp" in indexes
+    assert "ix_ingestion_batches_status" in indexes
 
 
 def test_service_incident_relationship(database_url: str | None) -> None:

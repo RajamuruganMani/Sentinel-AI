@@ -7,8 +7,8 @@ support only explicitly approved actions in an isolated simulator.
 
 ## Current Project Status
 
-**Phase 0 is complete. Phase 1 is in progress. Phases 1.1, 1.2, 1.3, and 1.4
-are complete locally. Phases 2–7 are planned.**
+**Phase 0 is complete. Phase 1 is in progress. Phases 1.1, 1.2, 1.3, 1.4, and
+1.5 are complete locally. Phases 2–7 are planned.**
 
 Implemented and locally validated:
 
@@ -27,12 +27,13 @@ Implemented and locally validated:
 - PostgreSQL-only Lite Compose service and CI workflow configured for `main`
   and `dev`.
 
-Not implemented yet: log ingestion, dashboard, frontend, RAG, investigation
-workers, simulator, live LLM providers, approved remediation, and public replay.
+Not implemented yet: dashboard, frontend, RAG, investigation workers, simulator,
+live LLM providers, approved remediation, and public replay.
 
-Latest local validation: **30 tests passed**, including all three PostgreSQL
-integration tests against the dedicated `sentinel_test` database; Ruff and mypy
-passed. OpenAPI validation confirmed 17 unique operations with correct tags,
+Latest local validation: **37 tests passed**, including all three PostgreSQL
+integration tests against the dedicated `sentinel_test` database; no integration
+tests were skipped. Ruff and mypy passed. OpenAPI validation confirmed 20 unique
+operations with correct tags,
 role descriptions, CSRF headers, and idempotency headers. Pytest reported one
 dependency deprecation warning. The CI workflow is
 configured, but this statement is local validation, not a claim that a GitHub
@@ -228,10 +229,81 @@ Implemented routes:
 | GET | `/api/v1/incidents/{id}` | Viewer, Developer, or Admin |
 | PATCH | `/api/v1/incidents/{id}` | Developer or Admin + CSRF |
 | POST | `/api/v1/incidents/{id}/annotations` | Developer or Admin + CSRF |
+| POST | `/api/v1/logs/import` | Developer or Admin + CSRF + `Idempotency-Key` |
+| GET | `/api/v1/ingestions/{id}` | Developer or Admin |
+| GET | `/api/v1/logs` | Viewer, Developer, or Admin |
 
 Incident creation requires `Idempotency-Key`. Annotation creation also supports
 the header. Repeated keys are actor-and-operation scoped; the same canonical
 payload returns the existing resource and a different payload returns `409`.
+
+## Synthetic Log Fixtures and Import
+
+From `backend`, generate the deterministic synthetic fixtures with `uv`:
+
+```powershell
+cd "D:\GenAI Projects\Sentinal AI\backend"
+uv run python -m scripts.generate_fixtures --scenario SC-01 --seed 42
+uv run python -m scripts.generate_fixtures --scenario SC-02 --seed 42
+uv run python -m scripts.generate_fixtures --scenario SC-07 --seed 42
+uv run python -m scripts.generate_fixtures --scenario SC-10 --seed 42
+```
+
+Supported scenario identifiers are `SC-01`, `SC-02`, `SC-07`, and `SC-10`.
+Outputs are written under `fixtures/scenarios/<scenario-id>/` and are synthetic,
+redacted fixture data only. `SC-01` includes a UTF-8 text log for manual import
+testing.
+
+`POST /api/v1/logs/import` accepts multipart fields `service_id`, `source`,
+and optional `source_timezone` (default `UTC`), plus an uploaded file named
+with `.jsonl`, `.txt`, or `.log`. The bounded defaults are 5 MiB per upload,
+10,000 lines, and 16 KiB per line. Processing is inline: a `202` response
+means the batch completed and contains accepted, rejected, and duplicate
+counts. The endpoint requires authentication, Developer/Admin role, CSRF,
+Origin validation, and `Idempotency-Key`.
+
+`GET /api/v1/logs` is available to Viewer, Developer, and Admin users. It
+supports `service_id`, `source`, `level`, `from`, `to`, `search`, `limit`
+(maximum `200`), and cursor pagination. Responses contain only normalized,
+redacted message/attribute fields; raw upload content is not returned.
+
+### Manual Swagger test
+
+1. Start the backend locally and open `http://127.0.0.1:8000/docs`.
+2. Configure `SAME_ORIGIN=http://127.0.0.1:8000`, then log in with a local
+   Developer or Admin account through `POST /api/v1/auth/login`.
+3. Copy the `sentinel_csrf` cookie value into `X-CSRF-Token`.
+4. Use `GET /api/v1/services` and copy the fixture service UUID.
+5. For JSONL, execute `POST /api/v1/logs/import` with:
+   - `file`: `fixtures/scenarios/SC-01/logs.jsonl`
+   - `service_id`: the registered service UUID
+   - `source`: `fixture`
+   - `source_timezone`: `UTC`
+   - Header `Idempotency-Key`: a unique test key
+6. Expected `202` body shape:
+   `{"batch_id":"<uuid>","status":"COMPLETED","accepted":6,"rejected":0,"duplicates":0,"inline_processing":true}`.
+7. For UTF-8 text, repeat using
+   `fixtures/scenarios/SC-01/order-processing.txt`; the representative fixture
+   should return `accepted:6` on the first import.
+8. Execute `GET /api/v1/ingestions/{batch_id}` with the returned batch UUID.
+9. Execute `GET /api/v1/logs` with a service filter and optional
+   `level=ERROR&search=acquisition&limit=25`. Viewer access is sufficient for this
+   read route. Follow `next_cursor` until it is `null`.
+10. Repeat a JSONL request with the same `Idempotency-Key` and payload to confirm
+    the existing batch is returned. A changed payload with the same key returns
+    `409 IDEMPOTENCY_CONFLICT`.
+
+Fixture paths:
+
+- `fixtures/scenarios/SC-01/manifest.json`
+- `fixtures/scenarios/SC-01/logs.jsonl`
+- `fixtures/scenarios/SC-01/order-processing.txt`
+- `fixtures/scenarios/SC-02/manifest.json`
+- `fixtures/scenarios/SC-02/logs.jsonl`
+- `fixtures/scenarios/SC-07/manifest.json`
+- `fixtures/scenarios/SC-07/logs.jsonl`
+- `fixtures/scenarios/SC-10/manifest.json`
+- `fixtures/scenarios/SC-10/logs.jsonl`
 
 ## Authentication and RBAC
 
@@ -277,12 +349,14 @@ not accept passwords as command-line arguments or contain default credentials.
 
 The local backend suite covers configuration, health, auth, RBAC, CSRF, refresh
 rotation/reuse, logout cookie deletion, service and incident APIs, lifecycle
-rules, idempotency, timeline events, OpenAPI, and PostgreSQL migration/model
-integration. Latest local result: **30 passed** against the disposable
-`sentinel_test` PostgreSQL database and in-memory SQLite API fixtures; one
-third-party AnyIO deprecation warning. Ruff and mypy passed. Alembic reached
-revision `20261230_0003`, and the disposable database passed downgrade and
-upgrade validation. OpenAPI contains exactly 17 unique operations with
+rules, idempotency, log JSONL/text parsing, redaction, duplicate/import counts,
+upload boundaries, timeline events, OpenAPI, and PostgreSQL migration/model
+integration. Latest local result: **37 passed** against the disposable
+`sentinel_test` PostgreSQL database and in-memory SQLite API fixtures; no tests
+were skipped. One third-party AnyIO deprecation warning was reported. Ruff and
+mypy passed. Alembic reached revision `20261230_0004`, and the disposable
+database passed migration `0003 -> 0004`, downgrade `0004 -> 0003`, and
+upgrade `0003 -> 0004`. OpenAPI contains exactly 20 unique operations with
 domain-specific tags, role descriptions, CSRF headers, and applicable
 idempotency headers.
 

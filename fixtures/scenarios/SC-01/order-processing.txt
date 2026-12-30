@@ -1,0 +1,6 @@
+2026-12-29T04:00:02Z INFO com.example.sentinel.OrderController - [synthetic] Synthetic order request accepted trace_id=trace-fixture-42-214 request_id=req-fixture-42-0001
+2026-12-29T04:00:05Z INFO com.example.sentinel.OrderRepository - [synthetic] Synthetic JDBC request started trace_id=trace-fixture-42-859 request_id=req-fixture-42-0002
+2026-12-29T04:00:11Z WARN com.zaxxer.hikari.HikariPool - [synthetic] Hikari fixture pool is near capacity trace_id=trace-fixture-42-350 request_id=req-fixture-42-0003
+2026-12-29T04:00:15Z ERROR com.example.sentinel.OrderRepository - [synthetic] HikariPool connection acquisition timed out trace_id=trace-fixture-42-242 request_id=req-fixture-42-0004
+2026-12-29T04:00:22Z WARN com.example.sentinel.RequestMetrics - [synthetic] Synthetic request latency increased trace_id=trace-fixture-42-204 request_id=req-fixture-42-0005
+2026-12-29T04:00:27Z INFO com.example.sentinel.OrderRepository - [synthetic] Synthetic fixture pool recovery observed trace_id=trace-fixture-42-858 request_id=req-fixture-42-0006

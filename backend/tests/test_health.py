@@ -77,6 +77,9 @@ def test_openapi_groups_service_and_incident_endpoints_once() -> None:
         ("get", "/api/v1/incidents/{incident_id}"): ["incidents"],
         ("patch", "/api/v1/incidents/{incident_id}"): ["incidents"],
         ("post", "/api/v1/incidents/{incident_id}/annotations"): ["incidents"],
+        ("post", "/api/v1/logs/import"): ["logs"],
+        ("get", "/api/v1/ingestions/{batch_id}"): ["logs"],
+        ("get", "/api/v1/logs"): ["logs"],
     }
 
     registered: set[tuple[str, str]] = set()
@@ -102,8 +105,8 @@ def test_openapi_groups_service_and_incident_endpoints_once() -> None:
         for method in operations
         if method in {"get", "post", "patch", "put", "delete", "head", "options", "trace"}
     ]
-    assert len(all_operations) == 17
-    assert len(set(all_operations)) == 17
+    assert len(all_operations) == 20
+    assert len(set(all_operations)) == 20
 
     permission_text = {
         ("get", "/api/v1/services"): "Viewer",
@@ -114,6 +117,7 @@ def test_openapi_groups_service_and_incident_endpoints_once() -> None:
         ("get", "/api/v1/incidents/{incident_id}"): "Viewer",
         ("patch", "/api/v1/incidents/{incident_id}"): "Developer",
         ("post", "/api/v1/incidents/{incident_id}/annotations"): "Developer",
+        ("get", "/api/v1/logs"): "Viewer",
     }
     csrf_paths = {
         ("post", "/api/v1/services"),
@@ -121,6 +125,7 @@ def test_openapi_groups_service_and_incident_endpoints_once() -> None:
         ("post", "/api/v1/incidents"),
         ("patch", "/api/v1/incidents/{incident_id}"),
         ("post", "/api/v1/incidents/{incident_id}/annotations"),
+        ("post", "/api/v1/logs/import"),
     }
     for key, role in permission_text.items():
         method, path = key

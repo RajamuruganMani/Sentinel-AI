@@ -11,6 +11,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy import Enum as SqlEnum
@@ -51,6 +52,13 @@ class IncidentOrigin(str, enum.Enum):
     MANUAL = "manual"
     AUTO = "auto"
     IMPORT = "import"
+
+
+class IngestionStatus(str, enum.Enum):
+    RECEIVED = "RECEIVED"
+    PROCESSING = "PROCESSING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
 
 
 class UserRole(str, enum.Enum):
@@ -301,6 +309,105 @@ class IncidentEvent(Base):
     payload: Mapped[dict[str, object]] = mapped_column(JSON, default=dict, nullable=False)
 
     incident: Mapped["Incident"] = relationship(back_populates="events")
+
+
+class LogEvent(Base):
+    __tablename__ = "log_events"
+    __table_args__ = (
+        CheckConstraint(
+            "level IN ('TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL')",
+            name="ck_log_events_level",
+        ),
+        UniqueConstraint(
+            "service_id",
+            "source",
+            "source_event_key",
+            name="uq_log_events_service_source_key",
+        ),
+        Index(
+            "ix_log_events_service_timestamp",
+            "service_id",
+            "timestamp",
+            "id",
+        ),
+        Index("ix_log_events_service_level", "service_id", "level"),
+        Index("ix_log_events_trace", "trace_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    service_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("services.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    source: Mapped[str] = mapped_column(String(100), nullable=False)
+    source_event_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    level: Mapped[str] = mapped_column(String(16), nullable=False)
+    logger: Mapped[str] = mapped_column(String(255), nullable=False)
+    message_redacted: Mapped[str] = mapped_column(String, nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(71), nullable=False)
+    trace_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    attributes: Mapped[dict[str, object]] = mapped_column(JSON, default=dict, nullable=False)
+    ingested_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+
+    service: Mapped["Service"] = relationship()
+
+
+class IngestionBatch(Base):
+    __tablename__ = "ingestion_batches"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('RECEIVED', 'PROCESSING', 'COMPLETED', 'FAILED')",
+            name="ck_ingestion_batches_status",
+        ),
+        CheckConstraint("accepted >= 0", name="ck_ingestion_batches_accepted"),
+        CheckConstraint("rejected >= 0", name="ck_ingestion_batches_rejected"),
+        CheckConstraint("duplicates >= 0", name="ck_ingestion_batches_duplicates"),
+        UniqueConstraint(
+            "uploader_id",
+            "idempotency_key",
+            name="uq_ingestion_batches_uploader_key",
+        ),
+        Index("ix_ingestion_batches_status", "status"),
+        Index("ix_ingestion_batches_created", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    uploader_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    source_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    input_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[IngestionStatus] = mapped_column(
+        SqlEnum(
+            IngestionStatus,
+            name="ingestion_status",
+            native_enum=False,
+            validate_strings=True,
+            values_callable=lambda enum_type: [item.value for item in enum_type],
+        ),
+        default=IngestionStatus.RECEIVED,
+        nullable=False,
+    )
+    accepted: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    rejected: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    duplicates: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    sanitized_errors: Mapped[list[dict[str, object]]] = mapped_column(
+        JSON,
+        default=list,
+        nullable=False,
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+
+    uploader: Mapped["User"] = relationship()
 
 
 class IdempotencyRecord(Base):
