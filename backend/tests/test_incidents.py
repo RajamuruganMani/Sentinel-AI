@@ -99,6 +99,57 @@ def create_service(
     return cast(dict[str, object], response.json())
 
 
+def test_incident_service_filter_uses_service_uuid(
+    incident_context: tuple[TestClient, sessionmaker[Session]],
+) -> None:
+    client, sessions = incident_context
+    create_user(sessions, "admin@test.local", UserRole.ADMIN)
+    admin_csrf = login(client, "admin@test.local")
+    order = create_service(client, sessions, admin_csrf, slug="order-processing")
+    payment = create_service(client, sessions, admin_csrf, slug="payment-gateway")
+    now = datetime.now(UTC)
+
+    order_incident = client.post(
+        "/api/v1/incidents",
+        json={
+            "service_id": order["id"],
+            "environment": "fixture",
+            "title": "Order incident",
+            "severity": "P2",
+            "window_start": (now - timedelta(minutes=5)).isoformat(),
+            "window_end": now.isoformat(),
+        },
+        headers=protected_headers(client, admin_csrf, "order-filter-key"),
+    )
+    payment_incident = client.post(
+        "/api/v1/incidents",
+        json={
+            "service_id": payment["id"],
+            "environment": "fixture",
+            "title": "Payment incident",
+            "severity": "P1",
+            "window_start": (now - timedelta(minutes=5)).isoformat(),
+            "window_end": now.isoformat(),
+        },
+        headers=protected_headers(client, admin_csrf, "payment-filter-key"),
+    )
+    assert order_incident.status_code == 201
+    assert payment_incident.status_code == 201
+
+    filtered = client.get(
+        "/api/v1/incidents",
+        params={"service": str(payment["id"]), "limit": 25},
+    )
+    assert filtered.status_code == 200
+    items = filtered.json()["items"]
+    assert [item["title"] for item in items] == ["Payment incident"]
+
+    all_services = client.get("/api/v1/incidents", params={"limit": 25})
+    assert all_services.status_code == 200
+    titles = {item["title"] for item in all_services.json()["items"]}
+    assert {"Order incident", "Payment incident"} <= titles
+
+
 def test_service_permissions_create_update_and_duplicate(
     incident_context: tuple[TestClient, sessionmaker[Session]],
 ) -> None:
