@@ -7,8 +7,8 @@ support only explicitly approved actions in an isolated simulator.
 
 ## Current Project Status
 
-**Phase 0 is complete. Phase 1 is in progress. Phases 1.1, 1.2, 1.3, 1.4, and
-1.5 are complete locally. Phases 2–7 are planned.**
+**Phase 0 is complete. Phase 1 is in progress. Phases 1.1 through 1.6 are
+implemented on the local `dev` branch. Phases 2–7 are planned.**
 
 Implemented and locally validated:
 
@@ -27,10 +27,30 @@ Implemented and locally validated:
 - PostgreSQL-only Lite Compose service and CI workflow configured for `main`
   and `dev`.
 
-Not implemented yet: dashboard, frontend, RAG, investigation workers, simulator,
-live LLM providers, approved remediation, and public replay.
+Still not implemented: RAG, investigation workers, simulator, live LLM providers,
+approved remediation, public replay, and Docker Compose integration for the
+frontend. Phase 1.6 provides the Next.js console and existing backend APIs only.
 
-Latest local validation: **37 tests passed**, including all three PostgreSQL
+### Phase 1.6 validation
+
+- Frontend lint: passed.
+- Frontend TypeScript typecheck: passed.
+- Frontend Vitest: 24 tests passed across API, authentication, RBAC,
+  incident, log, login, protected-route and error-handling coverage.
+- Frontend layout refinement: persistent desktop shell, mobile drawer,
+  independently scrollable desktop data regions, sticky table headers,
+  human-readable incident timeline events and constrained dialog scrolling.
+- Added defect regressions for incident service filtering, lifecycle
+  reason validation, log import outcome presentation, and source filtering.
+- Frontend production build: passed; all implemented routes prerendered.
+- Backend pytest: 38 passed using the isolated `sentinel_test` PostgreSQL database.
+- Backend Ruff and mypy: passed.
+- Playwright: 7 tests passed using locally installed Google Chrome:
+  mocked login, direct protected-route navigation, four viewport layouts,
+  and the live `sentinel_test` login/incident-create/log-import/logout workflow.
+  The live synthetic account and records were removed after the run.
+
+Latest local validation: **38 backend tests passed**, including all three PostgreSQL
 integration tests against the dedicated `sentinel_test` database; no integration
 tests were skipped. Ruff and mypy passed. OpenAPI validation confirmed 20 unique
 operations with correct tags,
@@ -69,6 +89,9 @@ inference or external actions. It must clearly display:
 - PyJWT and pwdlib with Argon2id
 - `uv`, pytest, HTTPX, Ruff, and mypy
 - Docker Compose with PostgreSQL as the only service
+- Next.js App Router, React, TypeScript, Tailwind CSS
+- TanStack Query, Lucide icons, typed local API client
+- Vitest, Testing Library, and Playwright test tooling
 
 Pinned backend versions are in [backend/pyproject.toml](backend/pyproject.toml)
 and [backend/uv.lock](backend/uv.lock).
@@ -120,6 +143,12 @@ See [docs/architecture.md](docs/architecture.md) and the
 |   |-- migrations/       # Alembic environment and versioned migrations
 |   |-- scripts/          # local user bootstrap CLI
 |   `-- tests/
+|-- frontend/
+|   |-- src/app/           # login, overview, incident, log, service and settings routes
+|   |-- src/components/    # application shell and shared states
+|   |-- src/lib/           # typed API client, auth and shared types
+|   |-- tests/             # Vitest and Testing Library
+|   `-- e2e/               # Playwright browser journeys
 |-- docs/
 |   |-- adr/
 |   |-- architecture.md
@@ -130,7 +159,8 @@ See [docs/architecture.md](docs/architecture.md) and the
 `-- THIRD_PARTY_NOTICES.md
 ```
 
-There is no frontend, worker, simulator, or vector database directory yet.
+There is no worker, simulator, or vector database directory yet. The M1-06
+frontend is under `frontend/`.
 
 ## Local Development Setup
 
@@ -201,6 +231,62 @@ uv run mypy app tests scripts
 The integration test writes and removes only its synthetic fixture rows in
 `sentinel_test`. Never point test runs at the normal application database.
 
+### Frontend development
+
+With Node.js 22 and npm available, run the frontend in a second PowerShell:
+
+```powershell
+cd "D:\GenAI Projects\Sentinal AI\frontend"
+npm ci
+$env:SENTINEL_BACKEND_URL = "http://127.0.0.1:8000"
+npm run dev
+```
+
+Open `http://localhost:3000`. Keep `SAME_ORIGIN=http://localhost:3000` in the
+root `.env` used by the FastAPI process. The Next.js `/api/v1/*` rewrites proxy
+only to the server-controlled `SENTINEL_BACKEND_URL`; browser requests remain
+same-origin and preserve cookies, CSRF, idempotency, and upload bodies.
+
+Frontend validation commands:
+
+```powershell
+npm run lint
+npm run typecheck
+npm run test
+npm run build
+npm run e2e
+```
+
+### Phase 1.6 manual browser checklist
+
+1. Start Docker PostgreSQL and migrate the application database.
+2. Start FastAPI on `127.0.0.1:8000` with `SAME_ORIGIN=http://localhost:3000`.
+3. Start Next.js on `http://localhost:3000`.
+4. Use a locally bootstraped Admin, Developer or Viewer account; do not use
+   application credentials in documentation or fixtures.
+5. Verify login, session refresh, logout, role labels, and protected-route redirect.
+6. Verify Developers and Admins can create incidents; Viewers cannot.
+7. Open `/incident?id=<uuid>` and verify title/severity edits, lifecycle controls,
+   stale-version conflict messaging, annotations, timeline and evidence-window logs.
+   Resolving or reopening must show a required-reason dialog; cancel leaves status
+   and version unchanged, and confirmation records the entered reason in timeline.
+8. Verify incident service filters by UUID, combined filters, empty results and
+   all-services reset. Verify log source dropdown filtering and cursor pagination.
+9. Verify log filters and cursor pagination, then import a small synthetic `.txt`,
+   `.log`, or `.jsonl` file and inspect accepted/rejected/duplicate counts.
+10. Verify the Services page is read-only for Developer and Viewer users.
+11. As Admin, create and edit a service through the existing service APIs.
+12. Verify browser network requests use relative `/api/v1/*` URLs and do not expose
+    JWT, refresh-token or database-secret values.
+13. Check 390x844, 768x1024, 1366x768 and 1920x1080 layouts for no page-level
+    horizontal overflow, accessible mobile navigation and visible dialogs/tables.
+14. Verify desktop listings keep titles/filter actions accessible while table
+    content scrolls locally. Confirm sticky headers and cursor pagination remain
+    available.
+15. Open incident details and confirm the timeline and related logs scroll
+    independently on desktop. Expand timeline raw details and verify audit payload
+    information remains available.
+
 ## API Documentation
 
 FastAPI serves the generated OpenAPI schema and Swagger UI at:
@@ -270,7 +356,8 @@ redacted message/attribute fields; raw upload content is not returned.
 ### Manual Swagger test
 
 1. Start the backend locally and open `http://127.0.0.1:8000/docs`.
-2. Configure `SAME_ORIGIN=http://127.0.0.1:8000`, then log in with a local
+2. For Swagger-only testing, configure `SAME_ORIGIN=http://127.0.0.1:8000`
+   in the backend process, then log in with a local
    Developer or Admin account through `POST /api/v1/auth/login`.
 3. Copy the `sentinel_csrf` cookie value into `X-CSRF-Token`.
 4. Use `GET /api/v1/services` and copy the fixture service UUID.

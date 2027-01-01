@@ -25,8 +25,15 @@ source and redistribution obligations remain with each dependency.
 | Sentence Transformers | all-MiniLM-L6-v2 | Revision TBD | Apache-2.0 | Local embeddings | Free, CPU local | Not installed |
 | Groq SDK | Compatible stable | TBD | Check release | Optional Free inference | Free plan only, opt-in | Not configured |
 | Ollama | Stable | TBD | Check distribution/model | Optional local inference | Free, local | Not installed |
-| Node.js | 22 LTS | Pending verification | MIT runtime | Frontend toolchain | Free, local | Not installed |
-| Next.js/React | Compatible stable | TBD | MIT licenses | Dashboard/replay | Free, OSS | Not installed |
+| Node.js | 22 LTS | 22.24.0 | MIT runtime | Frontend toolchain | Free, local | M1-06 verified |
+| Next.js | Compatible stable | 16.5.3 | MIT | App Router dashboard | Free, OSS | M1-06 installed |
+| React | 19 compatible | 19.3.1 | MIT | Frontend UI | Free, OSS | M1-06 installed |
+| Tailwind CSS | 4 compatible | 4.3.3 | MIT | Styling | Free, OSS | M1-06 installed |
+| TanStack Query | 5 compatible | 5.90.20 | MIT | Data fetching/caching | Free, OSS | M1-06 installed |
+| Lucide React | Compatible stable | 0.468.0 | ISC | Interface icons | Free, OSS | M1-06 installed |
+| Recharts | 3 compatible | Check package-lock | MIT | Optional charts | Free, OSS | M1-06 installed |
+| Vitest / Testing Library | Compatible stable | Check package-lock | MIT | Unit/component tests | Free, OSS | M1-06 installed |
+| Playwright | Compatible stable | 1.57.0 | Apache-2.0 | Browser tests | Free, OSS | M1-06 installed |
 | Java | 21 LTS | 21.0.13.1 Temurin | GPLv2 + Classpath Exception | Simulator runtime | Free, OSS | Installed |
 | Spring Boot | 3.x supported patch | TBD | Apache-2.0 | Simulator | Free, OSS | Not installed |
 | Maven | Wrapper | TBD | Apache-2.0 | Simulator build | Free, OSS | Not installed |
