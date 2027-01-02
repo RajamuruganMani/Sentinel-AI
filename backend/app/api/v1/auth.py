@@ -16,6 +16,7 @@ from app.auth.dependencies import get_current_user
 from app.auth.passwords import verify_password
 from app.auth.rate_limit import LoginRateLimiter
 from app.auth.schemas import AuthLoginResponse, LoginRequest, UserProfile
+from app.auth.session_generation import get_session_generation
 from app.auth.tokens import (
     create_access_token,
     create_refresh_token,
@@ -99,6 +100,7 @@ def login(
         user_id=user.id,
         token_digest=hash_refresh_token(refresh_token),
         token_family=family,
+        session_generation=get_session_generation(),
         expires_at=expires_at,
     )
     db.add(session)
@@ -155,6 +157,26 @@ def refresh(
                 "details": {},
             },
         )
+    if session.session_generation != get_session_generation():
+        now = datetime.now(UTC)
+        db.execute(
+            update(RefreshSession)
+            .where(
+                RefreshSession.token_family == session.token_family,
+                RefreshSession.revoked_at.is_(None),
+            )
+            .values(revoked_at=now)
+        )
+        db.commit()
+        clear_auth_cookies(response)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "SESSION_RESTARTED",
+                "message": "Your session ended when the backend restarted. Sign in again.",
+                "details": {},
+            },
+        )
     if session.revoked_at is not None:
         db.execute(
             update(RefreshSession)
@@ -205,6 +227,7 @@ def refresh(
         user_id=user.id,
         token_digest=hash_refresh_token(new_refresh_token),
         token_family=session.token_family,
+        session_generation=get_session_generation(),
         expires_at=datetime.now(UTC) + timedelta(days=settings.refresh_token_days),
         rotated_from=session.id,
     )

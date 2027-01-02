@@ -51,6 +51,7 @@ vi.mock("@/lib/api", async () => {
 
 import IncidentsPage from "@/app/incidents/page";
 import LogsPage from "@/app/logs/page";
+import OverviewPage from "@/app/page";
 
 describe("incident and log workflows", () => {
   it("creates an incident through the Developer dialog", async () => {
@@ -125,5 +126,62 @@ describe("incident and log workflows", () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("Log data unavailable.");
+  });
+
+  it("renders overview with bounded panels and expandable long log text", async () => {
+    const longMessage = `Synthetic ${"long-message-".repeat(30)}trace-identifier-${"x".repeat(200)}`;
+    mocks.services.mockResolvedValue([
+      { id: "service-1", name: "Order Service", slug: "order-processing", environment: "fixture", health: "HEALTHY", enabled: true, created_at: "2026-12-30T00:00:00Z" },
+    ]);
+    mocks.incidents.mockResolvedValue({
+      items: [{
+        id: "incident-1",
+        service_id: "service-1",
+        service_slug: "order-processing",
+        environment: "fixture",
+        title: "Synthetic incident",
+        description: null,
+        severity: "P2",
+        status: "OPEN",
+        origin: "manual",
+        window_start: null,
+        window_end: null,
+        opened_at: "2026-12-30T00:00:00Z",
+        last_seen_at: "2026-12-30T00:00:00Z",
+        resolved_at: null,
+        created_by: null,
+        version: 1,
+      }],
+      next_cursor: null,
+    });
+    mocks.logs.mockResolvedValue({
+      items: [{
+        id: "log-1",
+        service_id: "service-1",
+        source: "fixture",
+        source_event_key: "event-1",
+        timestamp: "2026-12-30T00:00:00Z",
+        level: "ERROR",
+        logger: "synthetic.logger",
+        message_redacted: longMessage,
+        fingerprint: "fingerprint",
+        trace_id: `trace-${"x".repeat(200)}`,
+        attributes: {},
+        ingested_at: "2026-12-30T00:00:00Z",
+      }],
+      next_cursor: null,
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const rendered = render(
+      <QueryClientProvider client={queryClient}>
+        <OverviewPage />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeVisible();
+    await screen.findByText("ERROR");
+    expect(screen.getByRole("heading", { name: "Recent incidents" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Recent imported logs" })).toBeVisible();
+    expect(rendered.container.querySelector("summary[title]")).not.toBeNull();
+    expect(rendered.container.querySelector("summary[title]")?.getAttribute("title")).toBe(longMessage);
   });
 });

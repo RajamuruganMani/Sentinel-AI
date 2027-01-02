@@ -131,6 +131,7 @@ class RefreshSession(Base):
     )
     token_digest: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     token_family: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    session_generation: Mapped[str | None] = mapped_column(String(64), nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     rotated_from: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)

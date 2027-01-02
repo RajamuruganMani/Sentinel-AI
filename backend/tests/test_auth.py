@@ -12,9 +12,10 @@ from sqlalchemy.pool import StaticPool
 
 from app.auth.cookies import ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE
 from app.auth.passwords import hash_password, verify_password
+from app.auth.session_generation import rotate_session_generation
 from app.config import get_settings
 from app.db import Base, get_db
-from app.domain.models import User, UserRole
+from app.domain.models import RefreshSession, User, UserRole
 from app.main import app
 
 ORIGIN = "http://localhost:3000"
@@ -109,6 +110,92 @@ def test_successful_login_and_me(
     me = client.get("/api/v1/auth/me")
     assert me.status_code == 200
     assert me.json()["role"] == "ADMIN"
+
+
+def test_access_and_refresh_rejected_after_backend_restart(
+    auth_test_context: tuple[TestClient, sessionmaker[Session]],
+) -> None:
+    client, sessions = auth_test_context
+    create_user(
+        sessions,
+        email="restart@test.local",
+        password="Restart-Test-Password!",
+        role=UserRole.ADMIN,
+    )
+    login(client, "restart@test.local", "Restart-Test-Password!")
+    old_refresh = client.cookies.get(REFRESH_COOKIE)
+    csrf = client.cookies.get(CSRF_COOKIE)
+    assert old_refresh and csrf
+
+    rotate_session_generation()
+
+    assert client.get("/api/v1/auth/me").status_code == 401
+    refresh = client.post(
+        "/api/v1/auth/refresh",
+        headers={"Origin": ORIGIN, "X-CSRF-Token": csrf},
+    )
+    assert refresh.status_code == 401
+    assert refresh.json()["error"]["code"] == "SESSION_RESTARTED"
+
+    login(client, "restart@test.local", "Restart-Test-Password!")
+    assert client.get("/api/v1/auth/me").status_code == 200
+
+
+def test_existing_access_and_refresh_without_generation_are_rejected(
+    auth_test_context: tuple[TestClient, sessionmaker[Session]],
+) -> None:
+    client, sessions = auth_test_context
+    user = create_user(
+        sessions,
+        email="legacy@test.local",
+        password="Legacy-Test-Password!",
+        role=UserRole.DEVELOPER,
+    )
+    settings = get_settings()
+    family = uuid.uuid4()
+    now = datetime.now(UTC)
+    legacy_claims = {
+        "sub": str(user.id),
+        "iss": settings.jwt_issuer,
+        "aud": settings.jwt_audience,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=15)).timestamp()),
+        "jti": str(uuid.uuid4()),
+        "sid": str(family),
+        "tv": user.token_version,
+        "role": user.role.value,
+    }
+    client.cookies.set(
+        "sentinel_access",
+        jwt.encode(legacy_claims, settings.jwt_secret, algorithm="HS256"),
+    )
+    assert client.get("/api/v1/auth/me").status_code == 401
+
+    refresh_token = "legacy-refresh-token"
+    with sessions() as db:
+        from app.auth.tokens import hash_refresh_token
+
+        db.add(
+            RefreshSession(
+                user_id=user.id,
+                token_digest=hash_refresh_token(refresh_token),
+                token_family=family,
+                session_generation=None,
+                expires_at=datetime.now(UTC) + timedelta(days=7),
+            )
+        )
+        db.commit()
+    client.cookies.set(REFRESH_COOKIE, refresh_token)
+    csrf = client.cookies.get(CSRF_COOKIE)
+    if csrf is None:
+        client.cookies.set(CSRF_COOKIE, "legacy-csrf")
+        csrf = "legacy-csrf"
+    response = client.post(
+        "/api/v1/auth/refresh",
+        headers={"Origin": ORIGIN, "X-CSRF-Token": csrf},
+    )
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "SESSION_RESTARTED"
 
 
 def test_incorrect_email_or_password(

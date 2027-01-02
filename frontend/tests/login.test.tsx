@@ -11,12 +11,20 @@ vi.mock("@/lib/auth", () => ({
     user: null,
     loading: false,
     login: vi.fn().mockRejectedValue(new Error("Sign-in failed")),
+    sessionExpired: true,
+    clearSessionExpired: vi.fn(),
   }),
 }));
 
 import LoginPage from "@/app/login/page";
 
 describe("LoginPage", () => {
+  it("shows a backend restart session-expired message", () => {
+    render(<LoginPage />);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Your session ended when the backend restarted",
+    );
+  });
   it("validates required login fields accessibly", async () => {
     const user = userEvent.setup();
     render(<LoginPage />);

@@ -1,6 +1,7 @@
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from logging import getLogger
 
@@ -14,6 +15,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.health import router as health_router
 from app.api.v1.incidents import router as incident_router
 from app.api.v1.logs import router as logs_router
+from app.auth.session_generation import rotate_session_generation
 from app.observability.logging import configure_logging
 
 request_id_context: ContextVar[str | None] = ContextVar("request_id", default=None)
@@ -21,9 +23,17 @@ request_id_context: ContextVar[str | None] = ContextVar("request_id", default=No
 configure_logging()
 logger = getLogger("sentinel-api")
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    rotate_session_generation()
+    yield
+
+
 app = FastAPI(
     title="Sentinel AI",
     version="0.1.0",
+    lifespan=lifespan,
 )
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")

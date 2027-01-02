@@ -1,0 +1,23 @@
+name: sentinel-ci-m107
+
+services:
+  postgres:
+    ports: []
+
+  migrate:
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set an ephemeral JWT_SECRET for CI}
+      SAME_ORIGIN: ${SAME_ORIGIN:-http://localhost:13000}
+
+  api:
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set an ephemeral JWT_SECRET for CI}
+      SAME_ORIGIN: ${SAME_ORIGIN:-http://localhost:13000}
+
+  frontend:
+    ports:
+      - "127.0.0.1:13000:3000"
+
+volumes:
+  sentinel_postgres_data:
+    name: sentinel-ci-m107-postgres-data

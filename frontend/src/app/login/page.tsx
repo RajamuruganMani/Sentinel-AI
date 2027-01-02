@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 
 export default function LoginPage() {
-  const { user, loading, login } = useAuth();
+  const { user, loading, login, sessionExpired, clearSessionExpired } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,6 +22,7 @@ export default function LoginPage() {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError("");
+    clearSessionExpired();
     if (!email.trim()) return setError("Enter your email address.");
     if (password.length < 8) return setError("Enter a valid password.");
     setSubmitting(true);
@@ -47,6 +48,11 @@ export default function LoginPage() {
         <form onSubmit={submit} className="rounded-lg border border-slate-800 bg-[#0b111d] p-6" noValidate>
           <h2 className="text-xl font-semibold">Sign in</h2>
           <p className="mt-1 text-sm text-slate-500">Use a locally provisioned account.</p>
+          {sessionExpired && !error && (
+            <div className="mt-4 rounded border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-sm text-amber-200" role="status">
+              Your session ended when the backend restarted. Sign in again.
+            </div>
+          )}
           {error && <div className="mt-4 rounded border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-300" role="alert">{error}</div>}
           <label className="mt-6 block text-sm text-slate-300" htmlFor="email">Email</label>
           <input id="email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)}

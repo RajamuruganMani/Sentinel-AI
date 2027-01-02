@@ -16,12 +16,19 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api", () => ({
-  ApiError: class ApiError extends Error {},
+  ApiError: class ApiError extends Error {
+    status: number;
+    constructor(status = 0, message = "") {
+      super(message);
+      this.status = status;
+    }
+  },
   localApi: { me: mocks.me, login: mocks.login, logout: mocks.logout },
 }));
 
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { AppShell } from "@/components/app-shell";
+import { ApiError } from "@/lib/api";
 
 function Harness() {
   const auth = useAuth();
@@ -97,5 +104,29 @@ describe("authentication and protected routes", () => {
       </QueryClientProvider>,
     );
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
+  });
+
+  it("clears stale auth state and marks a restart-expired session", async () => {
+    mocks.me.mockRejectedValue(new ApiError(401, "UNAUTHORIZED", "The session ended"));
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["private"], { secret: "cached" });
+
+    function SessionHarness() {
+      const auth = useAuth();
+      return (
+        <div>
+          <span>{auth.user?.display_name ?? "Signed out"}</span>
+          <span>{auth.sessionExpired ? "Session expired" : "Session current"}</span>
+        </div>
+      );
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider><SessionHarness /></AuthProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Session expired")).toBeVisible();
+    expect(queryClient.getQueryData(["private"])).toBeUndefined();
   });
 });
