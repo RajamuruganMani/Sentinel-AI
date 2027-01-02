@@ -3,28 +3,25 @@
 ### Autonomous IT Incident Investigator
 
 [![Sentinel AI CI](https://github.com/RajamuruganMani/Sentinel-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/RajamuruganMani/Sentinel-AI/actions/workflows/ci.yml)
+[![Latest GitHub release](https://img.shields.io/github/v/release/RajamuruganMani/Sentinel-AI?display_name=tag)](https://github.com/RajamuruganMani/Sentinel-AI/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-blue.svg)](backend/pyproject.toml)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-black.svg)](frontend/package.json)
 
-<p>
-  <a href="https://rajamuruganmani.github.io/Sentinel-AI/">
-    <img src="https://img.shields.io/badge/Launch%20Interactive%20Demo-deployment%20pending-yellow?style=for-the-badge" alt="Launch Interactive Demo - deployment pending">
-  </a>
-</p>
+[![Launch Live Demo](https://img.shields.io/badge/Launch-Live%20Demo-2563EB?style=for-the-badge)](https://rajamuruganmani.github.io/Sentinel-AI/)
 
-> **GitHub Pages deployment is pending.** The URL above is reserved for the
-> public static demo and is not represented as a verified live site.
+Sentinel AI is an enterprise-style engineering portfolio application for
+evidence-first IT incident investigation. It addresses the time responders
+spend correlating service health, incident timelines and logs across separate
+tools. The local-first application provides authenticated service, incident
+and log workflows; its architecture keeps observed evidence distinct from
+future analysis and recommendations.
 
-Sentinel AI is a local-first incident investigation workspace. The current
-foundation provides a real authenticated application for managing synthetic
-services, incidents and logs. Evidence retrieval, AI investigation and
-controlled remediation are planned capabilities, not implemented features.
-
-**Current status:** Phase 0 complete; Phase 1.1-1.7 complete and merged into
-`main`; Phase 1.8 implemented and locally validated, with public deployment
-pending. The first release is planned as `v0.1.0`; no release has been
-published.
+**Phase 1 Foundation: complete.** Phase 0 and Phases 1.1-1.8 are complete.
+The supplemental Phase 1.8 public portfolio demo is live and manually
+verified. Published release status is shown by the dynamic release badge and
+the [GitHub Releases page](https://github.com/RajamuruganMani/Sentinel-AI/releases);
+the badge updates when a release is published.
 
 ## Contents
 
@@ -49,22 +46,18 @@ published.
 
 ## Project overview
 
-When an application fails, engineers often have to collect logs, check service
-health, inspect deployments, review runbooks and correlate events across
-separate tools. That manual process can delay a useful diagnosis and make it
-difficult to distinguish observed evidence from assumptions.
+When an application fails, responders must collect logs, inspect service
+health and deployments, and correlate events across tools. That manual work
+slows investigation and can blur the line between observed facts and
+assumptions.
 
-Sentinel AI is intended to bring those tasks into an evidence-first workspace:
-normalize telemetry, retrieve relevant reviewed documentation, organize
-bounded analysis and present hypotheses with citations and uncertainty. Any
-future remediation is intended to require independent human approval and an
-isolated, allowlisted action worker.
-
-The intended users are local Admins, Developers and Viewers, including
-incident responders and people evaluating the engineering portfolio. The
-development objective is a local-first system with no required paid service
-or hosting subscription. The public demo is a separate static, synthetic-only
-experience.
+Sentinel AI brings the current synthetic service, incident and log workflows
+into a local-first workspace with server-enforced authentication and roles.
+Its evidence-first direction is to make investigation traceable to collected
+evidence. Retrieval-augmented generation (RAG), autonomous AI investigation
+and controlled remediation remain planned work; they are not current
+capabilities. The project is designed as a maintainable engineering portfolio
+application, not a claim of production enterprise certification.
 
 ### Implemented today
 
@@ -82,41 +75,44 @@ claim that the current application performs autonomous AI investigation.
 
 ## Interactive public demo
 
-### Access
+The public demo is live and has been manually verified:
 
-**[Launch Interactive Demo - deployment pending](https://rajamuruganmani.github.io/Sentinel-AI/)**
+**[Open the live Sentinel AI demo](https://rajamuruganmani.github.io/Sentinel-AI/)**
 
-Once deployed, the static demo is intended to require:
+Visitors can explore it without:
 
-- No installation, login credentials, Docker or backend.
-- No paid subscription from visitors.
-- No real backend, external AI or external action execution.
+- Account registration or login credentials.
+- Software installation, Docker, API keys or a running local backend.
 
-The current working build uses simulated data stored in the browser's
-`localStorage`. Its deterministic seed contains **5 synthetic services, 10
-synthetic incidents and 70 synthetic log records**. Visitor changes remain in
-that browser and can be removed with **Reset demo**.
+The hosted site is a static interactive simulation, not a production backend.
+It starts with **5 seeded synthetic services, 10 seeded synthetic incidents
+and 70 seeded synthetic log records**. Visitors can explore:
 
-Demo role switching illustrates UI behavior only. It is not authentication,
-authorization for the real application or a security boundary. All service,
-incident, log and import operations in demo mode use the browser-local
-simulated adapter.
+- Incident creation and editing, lifecycle transitions and annotations.
+- Service management and synthetic log browsing.
+- Synthetic log imports, duplicate detection, partial rejection and full
+  rejection scenarios.
+- Simulated Admin, Developer and Viewer roles.
+- Browser-local state persistence and immediate reset to the original seed.
+- Responsive navigation and a **View repository** link in the sidebar.
+
+Demo changes stay in that browser. Role switching is only simulated UI
+behavior, not authentication or a security boundary. The demo does not execute
+real authentication, live AI investigation, external integrations or
+automated remediation; it does not call the local FastAPI backend.
 
 ### Walkthrough
 
-1. Open the public demo URL after deployment.
-2. Select **Launch demo** and inspect the Overview dashboard.
-3. Open Incidents and create an incident or edit an existing one.
-4. Change an allowed lifecycle status and inspect the incident timeline.
-5. Explore service management.
-6. Search and filter synthetic logs.
-7. Open the bundled import fixtures.
-8. Try a successful import and a partial-rejection import.
-9. Import the Duplicate-only fixture with the default Order Processing
-   Service, Upload source and UTC timezone; inspect the duplicate count.
-10. Try the fully rejected fixture to see validation errors.
-11. Switch between simulated Admin, Developer and Viewer roles.
-12. Select **Reset demo** to restore the seed data and Admin role.
+1. Click **Launch Live Demo**.
+2. Select **Launch demo** to enter the investigation workspace.
+3. Explore the overview dashboard.
+4. Open an incident; create or edit it, change its lifecycle and add an
+   annotation.
+5. Explore logs and the synthetic import scenarios, including duplicates and
+   rejected rows.
+6. Switch between the available simulated roles.
+7. Select **Reset demo** to restore the original synthetic data.
+8. Use **View repository** in the sidebar to explore the implementation.
 
 The four bundled import scenarios are **Successful import**, **Partial
 rejection**, **Duplicate-only import** and **Fully rejected import**. They
@@ -124,30 +120,28 @@ simulate ingestion outcomes; they do not call the real log-import API.
 
 ## Project status and releases
 
-Phase 1 provides the functional application foundation. The full autonomous
+The Phase 1 Foundation is complete. The larger autonomous
 incident-investigation platform remains under development.
 
 | Area | Status |
 |---|---|
 | Phase 0 - project decisions and setup | Complete |
-| Phase 1.1-1.7 - backend, database, auth/RBAC, incident and log workflows, frontend and Compose foundation | Complete and merged into `main` |
-| Phase 1.8 - public static demo milestone, added after the original Phase 1 plan | Implemented and locally validated; Pages deployment pending |
-| First release | `v0.1.0` planned, not released |
+| Phases 1.1-1.7 - application foundation | Complete |
+| Phase 1.8 - supplemental public portfolio demo milestone | Complete; deployed and manually verified |
 | Phases 2-7 | Planned |
+| Published release information | Dynamic badge and [GitHub Releases](https://github.com/RajamuruganMani/Sentinel-AI/releases) |
 
-Development is intended to pause temporarily after the foundation release and
-public demo deployment. The GitHub Pages URL is not considered live until the
-deployment and published site have both been verified.
+### Release scope milestones
 
-### Planned release progression
+| Version milestone | Intended scope |
+|---|---|
+| `v0.1.0` | Core application foundation |
+| `v0.2.0` | Agent and evidence-first RAG capabilities |
+| `v1.0.0` | Advanced, verified portfolio release |
 
-| Version | Intended scope | Status |
-|---|---|---|
-| `v0.1.0` | Core application foundation | Planned; no release exists |
-| `v0.2.0` | Agent and evidence-first RAG capabilities | Planned |
-| `v1.0.0` | Advanced, verified portfolio release | Planned |
-
-These are roadmap targets, not published tags or releases.
+These version labels describe intended scope, not publication state. The
+dynamic badge and [GitHub Releases page](https://github.com/RajamuruganMani/Sentinel-AI/releases)
+show which releases have been published.
 
 ## Implemented functionality
 
@@ -232,7 +226,7 @@ adapter reads and writes only browser-local state.
 ```mermaid
 flowchart LR
     Browser["Visitor browser"]
-    Pages["GitHub Pages static frontend - deployment pending"]
+    Pages["GitHub Pages static frontend"]
     Adapter["Simulated data adapter"]
     Storage[("Browser localStorage")]
     RealApp["Real FastAPI and PostgreSQL application - not contacted"]
@@ -325,13 +319,13 @@ M1-08 is an additional portfolio milestone for the public static demo.
 | Phase | Scope | Status |
 |---|---|---|
 | 0 - Decisions and setup | Local-first architecture, cost constraints, ADRs and repository setup | Complete |
-| 1 - Backend/UI foundation | REST API, database, authentication, incidents, logs, frontend and Compose | M1-01 through M1-07 complete and merged; M1-08 locally validated, deployment pending |
+| 1 - Backend/UI foundation | REST API, database, authentication, incidents, logs, frontend and Compose | Complete; M1-08 public demo delivered as a supplemental milestone |
 | 2 - Evidence-first RAG | Knowledge versions, retrieval, embeddings, graph state and evidence-linked reports | Planned |
 | 3 - Live incident system | Simulator, collectors, metrics, deterministic detection and durable workers | Planned |
 | 4 - Real provider and richer analysis | Explicit Groq/Ollama adapters, specialist analysis, budgets and verification | Planned |
 | 5 - Controlled remediation and GitHub | Independent approval, isolated executor, audit and scoped GitHub integration | Planned |
 | 6 - Evaluation and hardening | Held-out evaluations, grounding, safety, performance and privacy checks | Planned |
-| 7 - Portfolio launch | Reviewed replay export, deployment, documentation and portfolio materials | Planned; M1-08 demo implementation is locally available, public deployment pending |
+| 7 - Portfolio launch | Remaining portfolio replay/export, screenshots, video and release materials | Planned; the supplemental M1-08 public demo is already deployed |
 
 | Phase 1 milestone | Scope | Status |
 |---|---|---|
@@ -342,7 +336,7 @@ M1-08 is an additional portfolio milestone for the public static demo.
 | M1-05 | Synthetic log fixtures, sanitization and bounded imports | Complete; merged into `main` |
 | M1-06 | Next.js application, auth UI and incident/log workflows | Complete; merged into `main` |
 | M1-07 | Docker Compose integration, startup migrations, runbook and CI | Complete; merged into `main` |
-| M1-08 | Static public demo, browser-local adapter and Pages deployment workflow | Additional portfolio milestone; implementation locally validated, deployment pending |
+| M1-08 | Static public demo, browser-local adapter and Pages deployment workflow | Supplemental portfolio milestone; complete, deployed and manually verified |
 
 ## Repository structure
 
@@ -699,11 +693,10 @@ for this frontend dependency update.
 | Responsive browser checks | No page-level horizontal overflow at 390x844, 768x1024, 1366x768 and 1920x1080 |
 | Docker Compose smoke | Passed with disposable resources |
 
-These results do not imply that a GitHub Actions workflow or public Pages
-deployment has completed. The existing CI frontend commands and Pages
-`npm ci`/static-build path were checked against this Node 22 lockfile locally;
-the remote workflows were not run. No coverage percentage or AI accuracy
-claim is made.
+The results above are from separate local validation runs, not one combined
+local job. The remote **Sentinel AI CI** workflow has completed successfully
+on `main`, and the public Pages site has been deployed and manually verified.
+No coverage percentage or AI accuracy claim is made.
 
 The normal Playwright run starts the frontend without FastAPI; Next.js logged
 API proxy connection refusals to `127.0.0.1:8000` during the run, but all
@@ -713,25 +706,26 @@ non-live tests passed. The optional live-database test remained skipped.
 
 ### GitHub Actions
 
-- [`ci.yml`](.github/workflows/ci.yml) runs on pushes and pull requests for
-  `main` and `dev`. It validates frontend lint/typecheck/unit tests and builds,
-  builds the static demo, runs normal mocked Playwright tests, and checks the
-  backend against PostgreSQL including migrations, Ruff, mypy and pytest.
-  A separate Compose smoke job uses disposable resources.
-- [`pages-demo.yml`](.github/workflows/pages-demo.yml) builds the static demo
-  and publishes through the GitHub Pages artifact/deploy actions. Pushes are
-  configured for `main`; the deploy job also checks that the ref is `main`.
-  The workflow grants `contents: read`, `pages: write` and `id-token: write`.
+- [Sentinel AI CI](.github/workflows/ci.yml) runs on pushes and pull requests
+  for `main` and `dev`. It validates frontend lint/typecheck/unit tests and
+  builds, builds the static demo, runs normal mocked Playwright tests, and
+  checks the backend against PostgreSQL including migrations, Ruff, mypy and
+  pytest. A separate Compose smoke job uses disposable resources.
+- [Deploy public Sentinel AI demo](.github/workflows/pages-demo.yml) builds
+  the static demo and publishes through the GitHub Pages artifact/deploy
+  actions. Pushes are configured for `main`; the deploy job also checks that
+  the ref is `main`. The workflow grants `contents: read`, `pages: write` and
+  `id-token: write`.
 
-For a future Pages deployment, repository **Settings > Pages > Build and
-deployment** must use **GitHub Actions**. The intended URL is
-<https://rajamuruganmani.github.io/Sentinel-AI/>. **Deployment remains
-pending until the workflow has deployed from `main` and the public route and
-assets have been smoke-tested.**
+Development work is performed on `dev`; the CI workflow validates changes on
+`dev` and `main`. Reviewed, validated work is merged to `main` through pull
+requests. The Pages workflow publishes from `main` and is limited to the
+static frontend.
 
-Intended flow: feature branch -> CI -> pull request -> `main` -> static demo
-deployment. GitHub Pages hosts only the static frontend; it does not host
-FastAPI, PostgreSQL, Docker or live AI.
+The live demo is hosted at
+<https://rajamuruganmani.github.io/Sentinel-AI/>. It does not depend on a
+developer's computer, local Docker containers, local database or running
+backend. GitHub Pages hosts no FastAPI service, PostgreSQL or live AI.
 
 ## Resource usage and cost
 
