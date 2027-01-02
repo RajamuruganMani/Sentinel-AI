@@ -6,6 +6,7 @@ from typing import Any, cast
 
 import jwt
 
+from app.auth.session_generation import get_session_generation
 from app.config import Settings
 
 
@@ -36,6 +37,7 @@ def create_access_token(
         "sid": str(session_id),
         "tv": token_version,
         "role": role,
+        "sg": get_session_generation(),
     }
     return jwt.encode(claims, settings.jwt_secret, algorithm="HS256")
 

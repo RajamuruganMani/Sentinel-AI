@@ -7,8 +7,9 @@ support only explicitly approved actions in an isolated simulator.
 
 ## Current Project Status
 
-**Phase 0 is complete. Phase 1 is in progress. Phases 1.1 through 1.6 are
-implemented on the local `dev` branch. Phases 2–7 are planned.**
+**Phase 0 is complete. Phase 1 and M1-07 container integration are complete on
+the local `dev` branch after Docker and acceptance validation. Phases 2–7 are
+planned.**
 
 Implemented and locally validated:
 
@@ -286,6 +287,182 @@ npm run e2e
 15. Open incident details and confirm the timeline and related logs scroll
     independently on desktop. Expand timeline raw details and verify audit payload
     information remains available.
+
+## Docker Compose Runbook
+
+### Prerequisites
+
+- Git
+- Docker Desktop with Docker Compose V2
+- Windows PowerShell
+- Node.js 22 and Python 3.12 for manual development only
+
+The containerized stack uses PostgreSQL 16, FastAPI/Python 3.12, and Next.js/Node 22.
+The default application containers are the only application services; worker,
+scheduler, Qdrant, Valkey, simulator, observability and Ollama services are not
+part of this milestone.
+
+### Fresh clone
+
+Create `.env` only if it does not exist; never overwrite an existing `.env`.
+Configure secure local credentials and keep the database password the same in
+`POSTGRES_PASSWORD`, `DATABASE_URL`, and `CONTAINER_DATABASE_URL`. URL-encode
+special characters in password and user values.
+
+`DATABASE_URL` is for manual host processes and uses `127.0.0.1:5432`.
+`CONTAINER_DATABASE_URL` is for Compose processes and uses `postgres:5432`.
+Existing installations must add `CONTAINER_DATABASE_URL` to `.env` without
+changing their existing `DATABASE_URL`, `POSTGRES_*`, JWT secret or data volume.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# Edit only the placeholders in .env.
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=100 api migrate frontend
+```
+
+Open `http://localhost:3000`. PostgreSQL and the API are not published to the host
+by the default stack. PostgreSQL uses the preserved named volume
+`sentinel_postgres_data`.
+
+Bootstrap local accounts inside the API container. Interactive mode prompts for
+three passwords and never writes default passwords:
+
+```powershell
+docker compose exec api /app/.venv/bin/python -m scripts.bootstrap_users
+```
+
+Non-interactive provisioning is available only for controlled automation using
+runtime environment variables:
+
+```powershell
+docker compose exec -T `
+  -e BOOTSTRAP_ADMIN_EMAIL=admin@sentinel.local `
+  -e BOOTSTRAP_DEVELOPER_EMAIL=developer@sentinel.local `
+  -e BOOTSTRAP_VIEWER_EMAIL=viewer@sentinel.local `
+  -e BOOTSTRAP_ADMIN_PASSWORD="<secure-admin-password>" `
+  -e BOOTSTRAP_DEVELOPER_PASSWORD="<secure-developer-password>" `
+  -e BOOTSTRAP_VIEWER_PASSWORD="<secure-viewer-password>" `
+  api /app/.venv/bin/python -m scripts.bootstrap_users
+```
+
+The bootstrap command is idempotent: existing accounts are activated and updated,
+while existing refresh sessions are revoked.
+
+### Existing installation
+
+Do not remove or recreate `sentinel_postgres_data`. Existing `.env` and database
+values are preserved by `docker compose up -d --build`. Verify:
+
+```powershell
+docker compose ps
+docker compose exec postgres pg_isready -U sentinel_app -d sentinel
+docker compose exec migrate /app/.venv/bin/alembic current
+Invoke-RestMethod http://localhost:3000/api/v1/health/ready
+```
+
+Manual development can continue to publish PostgreSQL only on loopback with a
+separate loopback override, and FastAPI can continue using `DATABASE_URL` with
+`127.0.0.1:5432`.
+
+### Operations
+
+```powershell
+docker compose ps
+docker compose logs --tail=200 api
+docker compose logs --tail=200 frontend
+docker compose restart api
+docker compose up -d --build
+docker compose stop
+docker compose down
+docker stats
+```
+
+`docker compose down` preserves application data. `docker compose down -v`
+deletes the normal named volume and is destructive; do not use it for normal
+shutdown or migration recovery.
+
+### Backend restart authentication policy
+
+The page refresh and another tab preserve a valid login because the access
+cookie remains valid for its configured lifetime. Restarting only the frontend
+does not change the backend session generation. Restarting the FastAPI backend
+or the full Compose stack invalidates previously issued access tokens and refresh
+tokens; Admin, Developer and Viewer users must sign in again.
+
+The backend uses a random process startup generation for access JWT claims and
+stores the same generation on each refresh session. Existing sessions without
+the new generation field are rejected safely. Logout, password changes, role
+changes, account disabling and token rotation continue to revoke sessions using
+the existing database and user token-version checks.
+
+This policy is designed for the current single local backend instance. It is
+not a shared cluster policy: multiple backend replicas need a shared persisted
+startup epoch or coordinated session-generation service. Restarting one replica
+must not silently invalidate sessions issued by another replica until that shared
+coordination exists.
+
+### Disposable fresh-clone validation
+
+The validation project, environment, host port and volume are isolated from the
+normal application:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/validate-compose.ps1
+```
+
+The workflow configures `sentinel-m107-validation`, uses port `127.0.0.1:13000`,
+uses ephemeral test credentials and removes only its disposable volume at the
+end. It verifies migration, container health, account bootstrap, frontend
+same-origin proxy, synthetic log import, duplicate counting, and unauthenticated
+and Viewer import denial.
+
+GitHub Actions runs the same Compose stack for `docker-compose-smoke`.
+
+### Phase 1.7 final validation status
+
+Phase 1.7 validation includes container builds and health, migrations,
+same-origin frontend proxying, account bootstrap, login/logout, RBAC, incident
+and service workflows, synthetic log import and duplicate counting, and ordinary
+restart persistence. The local running containers measured point-in-time memory:
+
+- FastAPI: 67.02 MiB
+- Next.js: 39.80 MiB
+- PostgreSQL: 26.77 MiB
+- Combined: 133.59 MiB
+
+These are point-in-time application-container measurements and exclude Docker
+Desktop and WSL2 overhead. They are not guarantees of peak or sustained usage.
+
+Responsive Playwright validation passed at 390x844, 768x1024, 1366x768 and
+1920x1080. The Overview and protected-route journeys showed no page-level
+horizontal overflow, and mobile navigation remained accessible. Vitest and
+backend restart-generation tests also cover session-expired state, stale cache
+clearing and bounded Overview log previews.
+
+Phase 1 does not implement RAG, LangGraph, investigation workers, collectors,
+the simulator, live providers, approved remediation or public replay. Those
+remain Phase 2–7 work.
+
+### Troubleshooting
+
+- Port conflict on 3000 or 13000: stop the conflicting process or edit only the
+  loopback host port in the selected Compose file.
+- Database connection failure: compare `POSTGRES_*`, `DATABASE_URL`, and
+  `CONTAINER_DATABASE_URL`; container connections must use `postgres:5432`.
+- Migration failure: inspect `docker compose logs migrate` and do not run
+  destructive reset or downgrade commands.
+- Invalid credentials or Origin/CSRF mismatch: keep
+  `SAME_ORIGIN=http://localhost:3000` for the normal dashboard and use cookies
+  with the browser's same-origin `/api/v1/*` proxy.
+- Frontend proxy failure: verify `SENTINEL_BACKEND_URL=http://api:8000` inside
+  the frontend container and do not configure `127.0.0.1:8000` for container
+  communication.
+- Insufficient Docker Desktop resources: use the 512 MB service limits as a
+  baseline and stop unrelated containers; resource usage must be measured rather
+  than assumed.
 
 ## API Documentation
 

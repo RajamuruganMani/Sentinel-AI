@@ -44,7 +44,7 @@ def test_migration_revision_and_indexes(database_url: str | None) -> None:
             )
         }
 
-    assert revision == "20261230_0004"
+    assert revision == "20270101_0005"
     assert "ix_incidents_status_severity_opened" in indexes
     assert "ix_incidents_active_fingerprint" in indexes
     assert "ix_users_role" in indexes

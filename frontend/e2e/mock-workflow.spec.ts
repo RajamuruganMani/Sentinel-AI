@@ -54,14 +54,44 @@ for (const viewport of [
       created_at: "2026-12-30T00:00:00Z",
       last_login_at: null,
     } }));
-    await page.route("**/api/v1/services", (route) => route.fulfill({ json: [] }));
+    await page.route("**/api/v1/services", (route) => route.fulfill({ json: [{
+      id: "00000000-0000-0000-0000-000000000010",
+      slug: "order-processing",
+      name: "Order Processing",
+      environment: "fixture",
+      health: "HEALTHY",
+      enabled: true,
+      created_at: "2026-12-30T00:00:00Z",
+    }] }));
     await page.route("**/api/v1/incidents*", (route) => route.fulfill({ json: { items: [], next_cursor: null } }));
-    await page.route("**/api/v1/logs*", (route) => route.fulfill({ json: { items: [], next_cursor: null } }));
+    await page.route("**/api/v1/logs*", (route) => route.fulfill({ json: { items: [{
+      id: "00000000-0000-0000-0000-000000000020",
+      service_id: "00000000-0000-0000-0000-000000000010",
+      source: "fixture",
+      source_event_key: "event-1",
+      timestamp: "2026-12-30T00:00:00Z",
+      level: "ERROR",
+      logger: "synthetic.logger",
+      message_redacted: "Synthetic long message " + "identifier-".repeat(80),
+      fingerprint: "fingerprint",
+      trace_id: "trace-" + "x".repeat(200),
+      attributes: {},
+      ingested_at: "2026-12-30T00:00:00Z",
+    }], next_cursor: null } }));
 
     await page.goto("/incidents");
     await expect(page.getByRole("heading", { name: "Incidents" })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
+
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Recent imported logs" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Service status" })).toBeVisible();
+    const overviewOverflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overviewOverflow).toBeLessThanOrEqual(1);
 
     if (viewport.width < 640) {
       await page.getByRole("button", { name: "Open navigation" }).click();

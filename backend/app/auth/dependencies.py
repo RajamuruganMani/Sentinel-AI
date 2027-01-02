@@ -8,6 +8,7 @@ from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth.session_generation import get_session_generation
 from app.auth.tokens import decode_access_token
 from app.config import get_settings
 from app.db import get_db
@@ -41,6 +42,7 @@ def get_current_user(
         session_id = uuid.UUID(str(claims["sid"]))
         token_version = int(claims["tv"])
         role = str(claims["role"])
+        session_generation = str(claims["sg"])
     except (jwt.PyJWTError, KeyError, TypeError, ValueError):
         raise unauthorized("The access token is invalid or expired.") from None
 
@@ -49,6 +51,8 @@ def get_current_user(
         raise unauthorized("The account is disabled or unavailable.")
     if user.token_version != token_version or user.role.value != role:
         raise unauthorized("The access token is no longer valid.")
+    if session_generation != get_session_generation():
+        raise unauthorized("The session is no longer valid after a backend restart.")
 
     active_session = db.scalar(
         select(RefreshSession).where(

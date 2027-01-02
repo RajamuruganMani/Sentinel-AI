@@ -8,8 +8,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
-    ports:
-      - "127.0.0.1:5432:5432"
+    # No host port in the default containerized stack. Manual mode can add
+    # 127.0.0.1:5432:5432 in a loopback-only override.
     volumes:
       - sentinel_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -18,6 +18,81 @@ services:
       timeout: 5s
       retries: 20
       start_period: 10s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: ${CONTAINER_DATABASE_URL:?Set CONTAINER_DATABASE_URL in .env}
+      ZERO_COST_MODE: "true"
+      LLM_PROVIDER: mock
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_ISSUER: ${JWT_ISSUER:-sentinel-local}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-sentinel-ui}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SAME_ORIGIN: ${SAME_ORIGIN:-http://localhost:3000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["/app/.venv/bin/alembic", "upgrade", "head"]
+    restart: "no"
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: ${CONTAINER_DATABASE_URL:?Set CONTAINER_DATABASE_URL in .env}
+      ZERO_COST_MODE: "true"
+      LLM_PROVIDER: mock
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_ISSUER: ${JWT_ISSUER:-sentinel-local}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-sentinel-ui}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SAME_ORIGIN: ${SAME_ORIGIN:-http://localhost:3000}
+      APP_ENV: local
+      APP_TIMEZONE: UTC
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-15}
+      REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-7}
+      LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      LOGIN_WINDOW_MINUTES: ${LOGIN_WINDOW_MINUTES:-15}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-5242880}
+      MAX_LOG_LINES: ${MAX_LOG_LINES:-10000}
+      MAX_LOG_LINE_BYTES: ${MAX_LOG_LINE_BYTES:-16384}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        SENTINEL_BACKEND_URL: http://api:8000
+    environment:
+      SENTINEL_BACKEND_URL: http://api:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
     restart: unless-stopped
     deploy:
       resources:

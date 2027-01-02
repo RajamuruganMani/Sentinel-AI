@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { localApi } from "./api";
+import { ApiError, localApi } from "./api";
 import type { UserProfile } from "./types";
 
 interface AuthContextValue {
@@ -11,6 +11,8 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<UserProfile>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
+  sessionExpired: boolean;
+  clearSessionExpired: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -18,29 +20,36 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const queryClient = useQueryClient();
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     setLoading(true);
     try {
       setUser(await localApi.me());
-    } catch {
+      setSessionExpired(false);
+    } catch (caught) {
       setUser(null);
+      if (caught instanceof ApiError && caught.status === 401) {
+        setSessionExpired(true);
+        queryClient.clear();
+      }
     } finally {
       setLoading(false);
     }
-  };
+  }, [queryClient]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void refresh();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [refresh]);
 
   const login = async (email: string, password: string) => {
     const response = await localApi.login(email, password);
     setUser(response.user);
+    setSessionExpired(false);
     queryClient.clear();
     return response.user;
   };
@@ -50,12 +59,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await localApi.logout();
     } finally {
       setUser(null);
+      setSessionExpired(false);
       queryClient.clear();
     }
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refresh }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        logout,
+        refresh,
+        sessionExpired,
+        clearSessionExpired: () => setSessionExpired(false),
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

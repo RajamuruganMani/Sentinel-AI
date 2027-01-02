@@ -126,3 +126,104 @@ jobs:
           LLM_PROVIDER: mock
         run: uv run pytest -m integration tests/test_database.py
 
+  docker-compose-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      POSTGRES_DB: sentinel
+      POSTGRES_USER: sentinel_ci
+      POSTGRES_PASSWORD: sentinel-ci-ephemeral-password
+      CONTAINER_DATABASE_URL: postgresql+psycopg://sentinel_ci:sentinel-ci-ephemeral-password@postgres:5432/sentinel
+      JWT_SECRET: ci-ephemeral-jwt-secret-at-least-32-bytes
+      JWT_ISSUER: sentinel-ci
+      JWT_AUDIENCE: sentinel-ci-ui
+      COOKIE_SECURE: "false"
+      SAME_ORIGIN: http://localhost:13000
+      ZERO_COST_MODE: "true"
+      LLM_PROVIDER: mock
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Validate Compose configuration
+        run: docker compose -p sentinel-ci-m107 -f compose.yaml -f compose.ci.yaml config --quiet
+
+      - name: Build application images
+        run: docker compose -p sentinel-ci-m107 -f compose.yaml -f compose.ci.yaml build
+
+      - name: Start isolated smoke stack
+        run: docker compose -p sentinel-ci-m107 -f compose.yaml -f compose.ci.yaml up -d
+
+      - name: Wait for container health
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            status="$(docker inspect --format '{{json .State.Health.Status}}' sentinel-ci-m107-api-1 2>/dev/null || true)"
+            frontend_status="$(docker inspect --format '{{json .State.Health.Status}}' sentinel-ci-m107-frontend-1 2>/dev/null || true)"
+            if [ "$status" = '"healthy"' ] && [ "$frontend_status" = '"healthy"' ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose -p sentinel-ci-m107 -f compose.yaml -f compose.ci.yaml ps
+          docker compose -p sentinel-ci-m107 -f compose.yaml -f compose.ci.yaml logs --no-color
+          exit 1
+
+      - name: Bootstrap ephemeral accounts
+        env:
+          BOOTSTRAP_ADMIN_PASSWORD: Sentinel-CI-Admin-Password-2027!
+          BOOTSTRAP_DEVELOPER_PASSWORD: Sentinel-CI-Developer-Password-2027!
+          BOOTSTRAP_VIEWER_PASSWORD: Sentinel-CI-Viewer-Password-2027!
+        run: |
+          docker compose -p sentinel-ci-m107 -f compose.yaml -f compose.ci.yaml exec -T \
+            -e BOOTSTRAP_ADMIN_EMAIL=admin@sentinel.local \
+            -e BOOTSTRAP_DEVELOPER_EMAIL=developer@sentinel.local \
+            -e BOOTSTRAP_VIEWER_EMAIL=viewer@sentinel.local \
+            -e BOOTSTRAP_ADMIN_PASSWORD="$BOOTSTRAP_ADMIN_PASSWORD" \
+            -e BOOTSTRAP_DEVELOPER_PASSWORD="$BOOTSTRAP_DEVELOPER_PASSWORD" \
+            -e BOOTSTRAP_VIEWER_PASSWORD="$BOOTSTRAP_VIEWER_PASSWORD" \
+            api /app/.venv/bin/python -m scripts.bootstrap_users
+
+      - name: Run bounded Compose smoke
+        env:
+          BOOTSTRAP_ADMIN_PASSWORD: Sentinel-CI-Admin-Password-2027!
+          BOOTSTRAP_DEVELOPER_PASSWORD: Sentinel-CI-Developer-Password-2027!
+          BOOTSTRAP_VIEWER_PASSWORD: Sentinel-CI-Viewer-Password-2027!
+        run: |
+          python backend/scripts/smoke_compose.py \
+            --base-url http://127.0.0.1:13000 \
+            --origin http://localhost:13000 \
+            --admin-password "$BOOTSTRAP_ADMIN_PASSWORD" \
+            --developer-password "$BOOTSTRAP_DEVELOPER_PASSWORD" \
+            --viewer-password "$BOOTSTRAP_VIEWER_PASSWORD" \
+            --fixture fixtures/scenarios/SC-01/logs.jsonl
+
+      - name: Verify restart and persistence
+        env:
+          BOOTSTRAP_DEVELOPER_PASSWORD: Sentinel-CI-Developer-Password-2027!
+        run: |
+          docker compose -p sentinel-ci-m107 -f compose.yaml -f compose.ci.yaml restart api
+          for attempt in $(seq 1 60); do
+            status="$(docker inspect --format '{{json .State.Health.Status}}' sentinel-ci-m107-api-1 2>/dev/null || true)"
+            if [ "$status" = '"healthy"' ]; then
+              break
+            fi
+            sleep 2
+          done
+          python backend/scripts/smoke_compose.py \
+            --base-url http://127.0.0.1:13000 \
+            --origin http://localhost:13000 \
+            --developer-password "$BOOTSTRAP_DEVELOPER_PASSWORD" \
+            --verify-persistence
+
+      - name: Capture failure diagnostics
+        if: failure()
+        run: |
+          docker compose -p sentinel-ci-m107 -f compose.yaml -f compose.ci.yaml ps
+          docker compose -p sentinel-ci-m107 -f compose.yaml -f compose.ci.yaml logs --no-color
+
+      - name: Clean disposable stack
+        if: always()
+        run: docker compose -p sentinel-ci-m107 -f compose.yaml -f compose.ci.yaml down -v --remove-orphans || true
+
