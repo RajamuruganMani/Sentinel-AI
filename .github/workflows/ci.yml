@@ -1,4 +1,4 @@
-name: M1-03 Backend, Auth and PostgreSQL CI
+name: Sentinel AI CI
 
 on:
   push:
@@ -38,6 +38,13 @@ jobs:
           npm run typecheck
           npm run test
           npm run build
+      - name: Validate public static demo build
+        working-directory: frontend
+        run: |
+          npm run demo:build
+          test -f out/index.html
+          test -f out/overview/index.html
+          test -f out/incident/index.html
       - name: Install Playwright Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium

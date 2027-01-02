@@ -5,10 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { FileUp, Upload, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EmptyState, ErrorState, LoadingState } from "@/components/data-state";
-import { ApiError, createIdempotencyKey, localApi } from "@/lib/api";
+import { ApiError, createIdempotencyKey } from "@/lib/api";
+import { dataApi as localApi } from "@/lib/data";
 import { useAuth } from "@/lib/auth";
 import { formatUtc } from "@/lib/time";
 import { DataTableRegion } from "@/components/data-table";
+import { isDemoMode } from "@/lib/mode";
 
 type ImportResult = {
   batch_id: string;
@@ -29,10 +31,11 @@ export function getImportOutcome(result: ImportResult): { label: string; tone: s
 }
 
 export default function LogsPage() {
-  const { user } = useAuth();
+  const { user, demoResetVersion } = useAuth();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dialogCloseRef = useRef<HTMLButtonElement>(null);
+  const [observedDemoResetVersion, setObservedDemoResetVersion] = useState(demoResetVersion);
   const [serviceId, setServiceId] = useState("");
   const [level, setLevel] = useState("");
   const [search, setSearch] = useState("");
@@ -45,13 +48,33 @@ export default function LogsPage() {
   const [dragActive, setDragActive] = useState(false);
   const [importError, setImportError] = useState("");
   const [result, setResult] = useState<ImportResult | null>(null);
-  const [importServiceId, setImportServiceId] = useState("");
+  const [importServiceId, setImportServiceId] = useState(isDemoMode ? "svc-order" : "");
   const [importSource, setImportSource] = useState("upload");
   const [sourceTimezone, setSourceTimezone] = useState("UTC");
+  const [demoFixture, setDemoFixture] = useState("");
 
   useEffect(() => {
     if (showImport) dialogCloseRef.current?.focus();
   }, [showImport]);
+
+  if (isDemoMode && observedDemoResetVersion !== demoResetVersion) {
+    setObservedDemoResetVersion(demoResetVersion);
+    setServiceId("");
+    setLevel("");
+    setSearch("");
+    setSource("");
+    setCursor("");
+    setFromTime("");
+    setToTime("");
+    setShowImport(false);
+    setSelectedFile(null);
+    setDemoFixture("");
+    setImportError("");
+    setResult(null);
+    setImportServiceId("svc-order");
+    setImportSource("upload");
+    setSourceTimezone("UTC");
+  }
 
   const services = useQuery({ queryKey: ["services"], queryFn: localApi.services });
   const logs = useQuery({
@@ -136,7 +159,7 @@ export default function LogsPage() {
       <div className="lg:flex lg:h-full lg:min-h-0 lg:flex-col">
       <div className="mb-5 flex shrink-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0"><h1 className="text-2xl font-semibold">Logs</h1><p className="mt-1 text-sm text-slate-500">Sanitized log events and bounded imports</p></div>
-        {user && user.role !== "VIEWER" && <button type="button" onClick={() => { setShowImport(true); setResult(null); setSelectedFile(null); setImportError(""); }} className="flex h-11 items-center justify-center rounded-md bg-blue-600 px-4 text-sm font-medium sm:self-auto"><Upload size={16} className="mr-2" />Import logs</button>}
+        {user && user.role !== "VIEWER" && <button type="button" onClick={() => { setShowImport(true); setResult(null); setSelectedFile(null); setDemoFixture(""); setImportError(""); }} className="flex h-11 items-center justify-center rounded-md bg-blue-600 px-4 text-sm font-medium sm:self-auto"><Upload size={16} className="mr-2" />Import logs</button>}
       </div>
       <div className="mb-4 grid shrink-0 min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <select aria-label="Service filter" value={serviceId} onChange={(event) => { setCursor(""); setServiceId(event.target.value); }} className="h-11 min-w-0 rounded-md border border-slate-700 bg-[#0b111d] px-3 text-sm"><option value="">All services</option>{services.data?.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}</select>
@@ -159,7 +182,31 @@ export default function LogsPage() {
             <div className="flex shrink-0 items-center justify-between border-b border-slate-800 px-5 py-4"><h2 id="import-dialog-title" className="text-lg font-semibold">Import logs</h2><button ref={dialogCloseRef} type="button" onClick={() => setShowImport(false)} className="grid h-10 w-10 place-items-center rounded-md text-slate-400 hover:bg-slate-800" aria-label="Close import dialog"><X size={18} /></button></div>
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
               {importError && <div className="mb-4 rounded border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-300" role="alert">{importError}</div>}
-              <input ref={fileInputRef} name="file" type="file" accept=".jsonl,.txt,.log" className="sr-only" onChange={(event) => selectFile(event.target.files?.[0])} />
+              {isDemoMode ? (
+                <label className="mb-4 block text-sm">
+                  Bundled synthetic fixture
+                  <select
+                    value={demoFixture}
+                    onChange={(event) => {
+                      const name = event.target.value;
+                      setDemoFixture(name);
+                      setResult(null);
+                      setImportError("");
+                      setSelectedFile(name ? new File(["synthetic-fixture"], name, { type: "text/plain" }) : null);
+                    }}
+                    className="mt-2 h-11 w-full rounded-md border border-slate-700 bg-[#080d17] px-3"
+                  >
+                    <option value="">Select a sample fixture</option>
+                    <option value="success-synthetic.jsonl">Successful import</option>
+                    <option value="partial-synthetic.jsonl">Partial rejection</option>
+                    <option value="duplicate-synthetic.jsonl">Duplicate-only import (Order Processing / Upload / UTC)</option>
+                    <option value="rejected-synthetic.jsonl">Fully rejected import</option>
+                  </select>
+                </label>
+              ) : (
+                <input ref={fileInputRef} name="file" type="file" accept=".jsonl,.txt,.log" className="sr-only" onChange={(event) => selectFile(event.target.files?.[0])} />
+              )}
+              {!isDemoMode && (
               <div
                 role="button"
                 tabIndex={0}
@@ -185,10 +232,11 @@ export default function LogsPage() {
                   <div className="mt-2 text-xs text-slate-500">.jsonl, .txt, or .log · maximum 5 MiB</div>
                 </div>
               </div>
-              {selectedFile && <button type="button" onClick={() => { setSelectedFile(null); setResult(null); if (fileInputRef.current) fileInputRef.current.value = ""; }} className="mt-3 h-10 rounded-md border border-slate-700 px-3 text-xs">Remove file</button>}
+              )}
+              {selectedFile && <button type="button" onClick={() => { setSelectedFile(null); setDemoFixture(""); setResult(null); if (fileInputRef.current) fileInputRef.current.value = ""; }} className="mt-3 h-10 rounded-md border border-slate-700 px-3 text-xs">{isDemoMode ? "Remove sample" : "Remove file"}</button>}
 
               <label className="mt-4 block text-sm">Target service<select value={importServiceId} onChange={(event) => setImportServiceId(event.target.value)} required className="mt-2 h-11 w-full rounded-md border border-slate-700 bg-[#080d17] px-3">{!importServiceId && <option value="">Select a registered service</option>}{services.data?.filter((service) => service.enabled).map((service) => <option key={service.id} value={service.id}>{service.name} ({service.slug})</option>)}</select></label>
-              <label className="mt-3 block text-sm">Source<select value={importSource} onChange={(event) => setImportSource(event.target.value)} className="mt-2 h-11 w-full rounded-md border border-slate-700 bg-[#080d17] px-3"><option value="upload">Upload</option><option value="fixture">Fixture</option><option value="simulator">Simulator</option><option value="collector">Collector</option></select></label>
+              <label className="mt-3 block text-sm">Source<select aria-label="Import source" value={importSource} onChange={(event) => setImportSource(event.target.value)} className="mt-2 h-11 w-full rounded-md border border-slate-700 bg-[#080d17] px-3"><option value="upload">Upload</option><option value="fixture">Fixture</option><option value="simulator">Simulator</option><option value="collector">Collector</option></select></label>
               <label className="mt-3 block text-sm">Source timezone<input value={sourceTimezone} onChange={(event) => setSourceTimezone(event.target.value)} className="mt-2 h-11 w-full rounded-md border border-slate-700 bg-[#080d17] px-3" /></label>
 
               {result && (
@@ -202,7 +250,15 @@ export default function LogsPage() {
               )}
             </div>
             <div className="flex shrink-0 justify-end gap-2 border-t border-slate-800 px-5 py-4">
-              {result && <button type="button" onClick={() => { setSelectedFile(null); setResult(null); setImportError(""); if (fileInputRef.current) fileInputRef.current.value = ""; }} className="h-11 rounded-md border border-slate-700 px-3 text-sm">Import another file</button>}
+              {result && <button type="button" onClick={() => {
+                setResult(null);
+                setImportError("");
+                if (!isDemoMode) {
+                  setSelectedFile(null);
+                  setDemoFixture("");
+                  if (fileInputRef.current) fileInputRef.current.value = "";
+                }
+              }} className="h-11 rounded-md border border-slate-700 px-3 text-sm">{isDemoMode ? "Import another sample" : "Import another file"}</button>}
               <button type="button" onClick={() => setShowImport(false)} className="h-11 rounded-md border border-slate-700 px-4 text-sm">Close</button>
               {!result && <button type="submit" disabled={importLogs.isPending || !selectedFile || !validFile(selectedFile) || !importServiceId} className="h-11 rounded-md bg-blue-600 px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50">{importLogs.isPending ? "Importing..." : "Import"}</button>}
             </div>
