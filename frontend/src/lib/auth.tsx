@@ -2,7 +2,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ApiError, localApi } from "./api";
+import { ApiError } from "./api";
+import { dataApi } from "./data";
+import { isDemoMode } from "./mode";
+import { resetDemoState, setDemoRole, type DemoRole } from "./demo";
 import type { UserProfile } from "./types";
 
 interface AuthContextValue {
@@ -13,6 +16,10 @@ interface AuthContextValue {
   refresh: () => Promise<void>;
   sessionExpired: boolean;
   clearSessionExpired: () => void;
+  setDemoRole: (role: DemoRole) => Promise<void>;
+  resetDemo: () => Promise<void>;
+  demoResetVersion: number;
+  demoResetMessage: string | null;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -21,12 +28,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [demoResetVersion, setDemoResetVersion] = useState(0);
+  const [demoResetMessage, setDemoResetMessage] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      setUser(await localApi.me());
+      setUser(await dataApi.me());
       setSessionExpired(false);
     } catch (caught) {
       setUser(null);
@@ -47,7 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   const login = async (email: string, password: string) => {
-    const response = await localApi.login(email, password);
+    const response = await dataApi.login(email, password);
     setUser(response.user);
     setSessionExpired(false);
     queryClient.clear();
@@ -56,12 +65,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     try {
-      await localApi.logout();
+      await dataApi.logout();
     } finally {
       setUser(null);
       setSessionExpired(false);
       queryClient.clear();
     }
+  };
+  const switchDemoRole = async (role: DemoRole) => {
+    if (!isDemoMode) return;
+    setDemoRole(role);
+    setUser(await dataApi.me());
+  };
+  const resetDemo = async () => {
+    if (!isDemoMode) return;
+    await queryClient.cancelQueries();
+    resetDemoState();
+    setUser(await dataApi.me());
+    setDemoResetVersion((version) => version + 1);
+    await queryClient.invalidateQueries({ refetchType: "active" });
+    setDemoResetMessage("Demo reset. Seed data and Admin role restored.");
   };
 
   return (
@@ -74,6 +97,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refresh,
         sessionExpired,
         clearSessionExpired: () => setSessionExpired(false),
+        setDemoRole: switchDemoRole,
+        resetDemo,
+        demoResetVersion,
+        demoResetMessage,
       }}
     >
       {children}

@@ -10,6 +10,7 @@ const chromeExecutable = chromePaths.find((path) => path && fs.existsSync(path))
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: "public-demo.spec.ts",
   timeout: 30_000,
   webServer: process.env.PLAYWRIGHT_LIVE === "true"
     ? undefined

@@ -10,7 +10,11 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "demo:dev": "node scripts/next-demo.mjs dev",
+    "demo:build": "node scripts/next-demo.mjs build",
+    "demo:preview": "node scripts/serve-static.mjs",
+    "demo:e2e": "playwright test --config=playwright.demo.config.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.90.20",
@@ -32,9 +36,9 @@
     "@vitejs/plugin-react": "^4.7.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.3",
-    "jsdom": "^26.1.0",
+    "jsdom": "^27.0.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
-    "vitest": "^3.2.4"
+    "vitest": "^4.1.12"
   }
 }
