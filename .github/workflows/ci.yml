@@ -89,6 +89,8 @@ jobs:
           POSTGRES_DB: sentinel
           POSTGRES_USER: sentinel_app
           POSTGRES_PASSWORD: sentinel_ci_password
+          CONTAINER_DATABASE_URL: postgresql+psycopg://sentinel_app:sentinel_ci_password@postgres:5432/sentinel
+          JWT_SECRET: ci-compose-validation-only-secret-at-least-32-bytes
         run: docker compose config --quiet
 
       - name: Install backend dependencies
